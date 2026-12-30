@@ -210,6 +210,14 @@ button { font: inherit; cursor: pointer; }
   border-radius: 8px;
   padding: 0.7rem 0.85rem 0.85rem;
 }
+.bane-merke {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ball);
+  margin-bottom: 0.2rem;
+}
 .lag-rad {
   display: grid;
   grid-template-columns: 1fr auto;

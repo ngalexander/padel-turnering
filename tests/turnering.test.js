@@ -27,9 +27,10 @@ describe('turnering', () => {
     expect(t.runder.map((r) => r.nr)).toEqual([1, 2, 3]);
   });
 
-  it('kanStarte: bare Americano er klar i steg 3', () => {
+  it('kanStarte: Americano og Mexicano er klare, faste lag kommer i steg 6', () => {
     expect(kanStarte(oppsett())).toBe(true);
-    expect(kanStarte(oppsett({ format: 'mexicano' }))).toBe(false);
+    expect(kanStarte(oppsett({ format: 'mexicano' }))).toBe(true);
+    expect(kanStarte(oppsett({ format: 'lag-americano' }))).toBe(false);
     expect(kanStarte(oppsett({ spillere: navn(3) }))).toBe(false);
   });
 });

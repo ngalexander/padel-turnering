@@ -112,6 +112,8 @@ export function turneringSide(turnering, visIndeks, handlinger) {
         el('h2', {}, `Runde ${runde.nr}`),
         !erSiste && el('span', { class: 'teller' }, 'Tidligere runde')
       ),
+      !erSiste && oppsett.format === 'mexicano' &&
+        el('p', { class: 'liten' }, 'Endrer du resultater her, oppdateres tabellen, men rundene etter blir som de er.'),
       el('p', { class: 'liten' }, `Skriv poengene til ett av lagene, så regnes det andre ut (til sammen ${oppsett.poeng}).`),
       el('div', { class: 'kamper' },
         runde.kamper.map((k, ki) => kampKort(k, visIndeks, ki, oppsett.poeng, handlinger))),
@@ -122,6 +124,8 @@ export function turneringSide(turnering, visIndeks, handlinger) {
     ),
 
     el('section', { class: 'start' },
+      erSiste && oppsett.format === 'mexicano' &&
+        el('p', { class: 'liten midt' }, 'Neste runde settes opp etter tabellen: 1 og 4 mot 2 og 3 på bane 1, og så videre.'),
       erSiste
         ? el('button', { class: 'knapp stor', type: 'button', onclick: handlinger.nesteRunde }, 'Neste runde')
         : el('button', {

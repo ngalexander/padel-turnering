@@ -49,7 +49,8 @@ function lagNesteRunde() {
   const mangler = manglerResultat(turnering.runder.at(-1));
   if (mangler > 0) {
     const tekst = mangler === 1 ? '1 kamp mangler resultat.' : `${mangler} kamper mangler resultat.`;
-    if (!confirm(`${tekst} Lage neste runde likevel?`)) return;
+    const mex = turnering.oppsett.format === 'mexicano' ? ' Neste runde settes opp etter tabellen, så det bør føres først.' : '';
+    if (!confirm(`${tekst}${mex} Lage neste runde likevel?`)) return;
   }
   const ny = nesteRunde(turnering);
   settTurnering(ny, ny.runder.length - 1);
