@@ -13,11 +13,20 @@ import {
   MIN_POENG,
   MAKS_POENG,
 } from '../logic/oppsett.js';
+import { kanStarte, KLARE_FORMATER } from '../logic/turnering.js';
 
 const HURTIGPOENG = [16, 21, 24, 32];
 
-// Tegner oppsettsiden. `endre(nyttOppsett, { fokus })` kalles ved hver endring.
-export function oppsettSide(oppsett, endre, melding = '') {
+const KOMMER = { mexicano: 'steg 5', 'lag-americano': 'steg 6', 'lag-mexicano': 'steg 6' };
+
+function startTekst(oppsett, feil) {
+  if (feil.length) return 'Rett opp det over først.';
+  if (!KLARE_FORMATER.includes(oppsett.format)) return `Dette formatet kommer i ${KOMMER[oppsett.format]}. Velg Americano for å teste nå.`;
+  return 'Klart!';
+}
+
+// Tegner oppsettsiden. `endre(nyttOppsett, { fokus })` kalles ved hver endring, `start()` når kampene skal lages.
+export function oppsettSide(oppsett, endre, start, melding = '') {
   const n = oppsett.spillere.length;
   const feil = feilIOppsett(oppsett);
 
@@ -145,9 +154,12 @@ export function oppsettSide(oppsett, endre, melding = '') {
 
     el('section', { class: 'start' },
       feil.length > 0 && el('ul', { class: 'feil' }, feil.map((f) => el('li', {}, f))),
-      el('button', { class: 'knapp stor', type: 'button', disabled: true }, 'Lag kamper'),
-      el('p', { class: 'liten midt' },
-        feil.length ? 'Rett opp det over først.' : 'Klart! Kampoppsettet kommer i steg 3.')
+      el('button', {
+        class: 'knapp stor', type: 'button',
+        disabled: !kanStarte(oppsett),
+        onclick: start,
+      }, 'Lag kamper'),
+      el('p', { class: 'liten midt' }, startTekst(oppsett, feil))
     )
   );
 }

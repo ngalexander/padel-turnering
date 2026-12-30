@@ -34,3 +34,33 @@ export function hentOppsett(lager = standardLager()) {
   o = settFormat(o, data.format);
   return o;
 }
+
+// ---------- Pågående turnering ----------
+const TURNERING = 'padel.turnering';
+
+export function lagreTurnering(turnering, lager = standardLager()) {
+  if (!lager) return;
+  try {
+    lager.setItem(TURNERING, JSON.stringify(turnering));
+  } catch {
+    // Se lagreOppsett.
+  }
+}
+
+export function hentTurnering(lager = standardLager()) {
+  try {
+    const t = JSON.parse(lager?.getItem(TURNERING) ?? 'null');
+    const gyldig =
+      t && typeof t === 'object' &&
+      t.oppsett && Array.isArray(t.oppsett.spillere) &&
+      Array.isArray(t.runder) &&
+      t.runder.every((r) => Array.isArray(r.kamper) && Array.isArray(r.sitterOver));
+    return gyldig ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+export function slettTurnering(lager = standardLager()) {
+  lager?.removeItem(TURNERING);
+}
