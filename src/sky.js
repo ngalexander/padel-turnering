@@ -1,5 +1,6 @@
 // All kontakt med Supabase. Id og styrekode sendes som headere som databasen sjekker (se supabase/migrations).
 import { nyId, lagStyrekode, sha256Hex, utenDeling } from './logic/deling.js';
+import { erGyldigTurnering } from './logic/lagring.js';
 
 const TABELL = 'turneringer';
 const GJENGER = 'gjenger';
@@ -77,7 +78,10 @@ export function lagSky({ url, nøkkel, lagKlient }) {
         .eq('gjeng_id', id)
         .order('ferdig', { ascending: true });
       if (error) throw new Error(`Kunne ikke hente historikken: ${error.message}`);
-      return (data ?? []).filter((r) => r.ferdig).map((r) => ({ id: r.id, turnering: r.data, ferdig: r.ferdig }));
+      // Hopp over rader med ødelagte data, så én feil ikke stopper hele historikken.
+      return (data ?? [])
+        .filter((r) => r.ferdig && !Number.isNaN(Date.parse(r.ferdig)) && erGyldigTurnering(r.data))
+        .map((r) => ({ id: r.id, turnering: r.data, ferdig: r.ferdig }));
     },
 
     // Lagrer en ferdig turnering i gjengens historikk. Gir tilbake delingsinfoen.
@@ -113,7 +117,9 @@ export function lagSky({ url, nøkkel, lagKlient }) {
         .eq('id', id)
         .maybeSingle();
       if (error) throw new Error(`Kunne ikke hente turneringen: ${error.message}`);
-      return data ? { turnering: data.data, oppdatert: data.oppdatert } : null;
+      if (!data) return null;
+      if (!erGyldigTurnering(data.data)) throw new Error('turneringen har ugyldige data');
+      return { turnering: data.data, oppdatert: data.oppdatert };
     },
   };
 }

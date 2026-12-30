@@ -83,7 +83,11 @@ function falskKlient(svar = {}) {
 }
 
 describe('sky', () => {
-  const t = { oppsett: { spillere: ['A'] }, runder: [] };
+  const gyldig = {
+    oppsett: { spillere: ['A', 'B', 'C', 'D'], baner: 1, poeng: 24, format: 'americano', lag: [] },
+    runder: [{ nr: 1, kamper: [{ bane: 1, lag1: ['A', 'B'], lag2: ['C', 'D'], poeng1: 15, poeng2: 9 }], sitterOver: [] }],
+  };
+  const t = gyldig;
 
   it('opprett sender id, data og bare hash av koden', async () => {
     const { lagKlient, logg } = falskKlient();
@@ -144,6 +148,17 @@ describe('sky', () => {
     expect(g.navn).toBe('Torsdagsgjengen');
     expect(logg[0].tabell).toBe('gjenger');
     expect(logg[0].insert).toEqual({ id: g.id, navn: 'Torsdagsgjengen', styre_hash: await sha256Hex(g.kode) });
+  });
+
+  it('hentHistorikk hopper over rader med ødelagte data', async () => {
+    const { lagKlient } = falskKlient({ liste: { data: [
+      { id: 'ok', data: gyldig, ferdig: '2026-12-01T20:00:00Z' },
+      { id: 'tull1', data: { oppsett: 'x' }, ferdig: '2026-12-02T20:00:00Z' },
+      { id: 'tull2', data: { ...gyldig, runder: [{ kamper: [{ lag1: ['A'], lag2: 3 }], sitterOver: [] }] }, ferdig: '2026-12-03T20:00:00Z' },
+      { id: 'tull3', data: gyldig, ferdig: 'ikke en dato' },
+    ], error: null } });
+    const sky = lagSky({ url: 'u', nøkkel: 'n', lagKlient });
+    expect((await sky.hentHistorikk(GJENG)).map((h) => h.id)).toEqual(['ok']);
   });
 
   it('hentHistorikk sender gjeng-koden og gir ferdige turneringer', async () => {

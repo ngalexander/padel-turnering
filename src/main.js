@@ -223,8 +223,11 @@ async function åpneGjengLenke({ id, kode }) {
   try {
     const navn = await sky.hentGjeng({ id, kode });
     if (!navn) { alert('Fant ikke gjengen. Lenken kan være feil.'); return; }
-    if (gjeng.gjeng && gjeng.gjeng.id !== id &&
-        !confirm(`Bytte fra ${gjeng.gjeng.navn} til ${navn}?`)) return;
+    if (gjeng.gjeng?.id === id) return;
+    const spørsmål = gjeng.gjeng
+      ? `Bytte fra ${gjeng.gjeng.navn} til ${navn}? Turneringer du avslutter, lagres da hos ${navn}, og alle med den lenken kan se dem.`
+      : `Koble denne enheten til gjengen ${navn}? Turneringer du avslutter, lagres i historikken, og alle med gjeng-lenken kan se dem.`;
+    if (!confirm(spørsmål)) return;
     gjeng.gjeng = { id, kode, navn };
     lagreGjeng(gjeng.gjeng);
     gjeng.historikk = null;

@@ -48,15 +48,29 @@ export function lagreTurnering(turnering, lager = standardLager()) {
   }
 }
 
+const erTekst = (x) => typeof x === 'string';
+const erPoeng = (x) => x === null || (Number.isInteger(x) && x >= 0);
+const erLag = (l) => Array.isArray(l) && l.length === 2 && l.every(erTekst);
+
+// Sjekker at data (fra lageret eller fra andre i gjengen) har formen siden forventer.
+export function erGyldigTurnering(t) {
+  if (!t || typeof t !== 'object' || !t.oppsett || typeof t.oppsett !== 'object') return false;
+  const o = t.oppsett;
+  if (!Array.isArray(o.spillere) || !o.spillere.every(erTekst)) return false;
+  if (!Number.isInteger(o.poeng) || o.poeng < 1 || !Number.isInteger(o.baner) || o.baner < 1) return false;
+  if (!erTekst(o.format)) return false;
+  if (o.lag != null && !(Array.isArray(o.lag) && o.lag.every(erLag))) return false;
+  if (!Array.isArray(t.runder) || t.runder.length === 0) return false;
+  return t.runder.every((r) =>
+    r && Array.isArray(r.sitterOver) && r.sitterOver.every(erTekst) &&
+    Array.isArray(r.kamper) &&
+    r.kamper.every((k) => k && erLag(k.lag1) && erLag(k.lag2) && erPoeng(k.poeng1) && erPoeng(k.poeng2)));
+}
+
 export function hentTurnering(lager = standardLager()) {
   try {
     const t = JSON.parse(lager?.getItem(TURNERING) ?? 'null');
-    const gyldig =
-      t && typeof t === 'object' &&
-      t.oppsett && Array.isArray(t.oppsett.spillere) &&
-      Array.isArray(t.runder) &&
-      t.runder.every((r) => Array.isArray(r.kamper) && Array.isArray(r.sitterOver));
-    return gyldig ? t : null;
+    return erGyldigTurnering(t) ? t : null;
   } catch {
     return null;
   }
