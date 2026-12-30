@@ -176,7 +176,7 @@ async function hentFraAndre() {
   if (!turnering?.deling || deling.venter || document.hidden) return;
   if (document.activeElement?.tagName === 'INPUT') return; // ikke forstyrr mens noen skriver
   try {
-    const svar = await sky.hent(turnering.deling.id);
+    const svar = await sky.hent(turnering.deling.id, turnering.deling.kode);
     if (!svar || svar.oppdatert === deling.sistKjent || deling.venter || !turnering?.deling) return;
     deling.sistKjent = svar.oppdatert;
     if (JSON.stringify(svar.turnering) === JSON.stringify(utenDeling(turnering))) return;
@@ -218,7 +218,7 @@ async function åpneStyrelenke({ id, kode }) {
   if (turnering?.deling?.id === id) return;
   if (turnering && !confirm('Åpne den delte turneringen? Turneringen som ligger på denne enheten nå, avsluttes.')) return;
   try {
-    const svar = await sky.hent(id);
+    const svar = await sky.hent(id, kode);
     if (!svar) { alert('Fant ikke turneringen. Lenken kan være feil.'); return; }
     deling.sistKjent = svar.oppdatert;
     deling.status = 'Lagret ✓';

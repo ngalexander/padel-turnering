@@ -116,6 +116,17 @@ describe('sky', () => {
     expect(await sky.hent(ID)).toBe(null);
   });
 
+  it('gjenbruker samme klient for samme turnering', async () => {
+    const { lagKlient } = falskKlient({ select: { data: { data: t, oppdatert: 'x' }, error: null } });
+    let antall = 0;
+    const tellende = (...a) => { antall++; return lagKlient(...a); };
+    const sky = lagSky({ url: 'u', nøkkel: 'n', lagKlient: tellende });
+    await sky.hent(ID);
+    await sky.hent(ID);
+    await sky.hent(ID);
+    expect(antall).toBe(1);
+  });
+
   it('er av når url eller nøkkel mangler', () => {
     expect(lagSky({ url: '', nøkkel: '' }).påslått).toBe(false);
   });

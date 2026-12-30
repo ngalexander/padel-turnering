@@ -6,11 +6,18 @@ const TABELL = 'turneringer';
 export function lagSky({ url, nøkkel, lagKlient }) {
   const påslått = Boolean(url && nøkkel && lagKlient);
 
-  const klient = (headers) =>
-    lagKlient(url, nøkkel, {
-      global: { headers },
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    });
+  // Én klient per sett med headere, gjenbrukt mellom hver henting.
+  const klienter = new Map();
+  const klient = (headers) => {
+    const nøkkelTekst = JSON.stringify(headers);
+    if (!klienter.has(nøkkelTekst)) {
+      klienter.set(nøkkelTekst, lagKlient(url, nøkkel, {
+        global: { headers },
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      }));
+    }
+    return klienter.get(nøkkelTekst);
+  };
 
   return {
     påslått,
@@ -37,9 +44,10 @@ export function lagSky({ url, nøkkel, lagKlient }) {
       if (!data || data.length === 0) throw new Error('Ble ikke lagret: styrekoden er feil, eller turneringen finnes ikke.');
     },
 
-    // Gir { turnering, oppdatert } eller null.
-    async hent(id) {
-      const { data, error } = await klient({ 'x-turnering': id })
+    // Gir { turnering, oppdatert } eller null. Med kode brukes samme klient som ved lagring.
+    async hent(id, kode) {
+      const headers = kode ? { 'x-turnering': id, 'x-styrekode': kode } : { 'x-turnering': id };
+      const { data, error } = await klient(headers)
         .from(TABELL)
         .select('data, oppdatert')
         .eq('id', id)
