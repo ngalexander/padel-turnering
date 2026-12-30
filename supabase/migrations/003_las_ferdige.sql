@@ -2,11 +2,17 @@
 -- Krever at 002_gjenger.sql er kjørt først. Kan trygt kjøres flere ganger.
 --
 -- Regler:
---   * En turnering kan bare merkes som ferdig når den samtidig legges i en gjeng
---     (og det krever gjengens kode, se policyene i 002). Ellers kunne noen med bare
---     styrelenken låse en pågående turnering for godt.
+--   * Gjeng og "ferdig" settes alltid sammen, i samme lagring: en turnering legges i en gjeng
+--     idet den avsluttes, og aldri ellers. Det krever både styrekoden til turneringen og koden
+--     til gjengen (se policyene i 002).
 --   * Tidspunktet for "ferdig" settes av databasen, ikke av telefonen.
---   * Når en turnering er ferdig, kan ingenting i den endres, og den kan ikke flyttes til en annen gjeng.
+--   * Når en turnering er ferdig, kan ingenting i den endres, og den kan ikke flyttes.
+--
+-- Tillitsmodell: styrelenken gir full kontroll over turneringen, også til å avslutte den
+-- (i hvilken som helst gjeng man har koden til). Del styrelenken bare med dem som skal føre poeng.
+--
+-- NB: Sletter du en gjeng i Supabase-dashbordet, stopper denne regelen slettingen
+-- (fremmednøkkelen prøver å endre ferdige turneringer). Det er med vilje.
 
 create or replace function public.las_ferdig_turnering()
 returns trigger
@@ -26,11 +32,15 @@ begin
     end if;
   end if;
 
+  if new.ferdig is not null and new.gjeng_id is null then
+    raise exception 'En turnering kan bare avsluttes i en gjeng.'
+      using errcode = 'check_violation';
+  end if;
+  if new.gjeng_id is not null and new.ferdig is null then
+    raise exception 'En turnering legges i en gjeng bare idet den avsluttes.'
+      using errcode = 'check_violation';
+  end if;
   if new.ferdig is not null then
-    if new.gjeng_id is null then
-      raise exception 'En turnering kan bare avsluttes i en gjeng.'
-        using errcode = 'check_violation';
-    end if;
     new.ferdig := now();
   end if;
 
