@@ -24,12 +24,19 @@ export function lagLenker(adresse, id, kode) {
   return { se: `${base}#se=${id}`, styr: `${base}#styr=${id}.${kode}` };
 }
 
+export function lagGjengLenke(adresse, id, kode) {
+  const base = adresse.split('#')[0].split('?')[0];
+  return `${base}#gjeng=${id}.${kode}`;
+}
+
 export function lesLenke(hash) {
   const h = String(hash ?? '').replace(/^#/, '');
   const se = h.match(/^se=(.+)$/);
   if (se && UUID.test(se[1])) return { modus: 'se', id: se[1] };
   const styr = h.match(/^styr=([^.]+)\.(.+)$/);
   if (styr && UUID.test(styr[1]) && KODE.test(styr[2])) return { modus: 'styr', id: styr[1], kode: styr[2] };
+  const gjeng = h.match(/^gjeng=([^.]+)\.(.+)$/);
+  if (gjeng && UUID.test(gjeng[1]) && KODE.test(gjeng[2])) return { modus: 'gjeng', id: gjeng[1], kode: gjeng[2] };
   return null;
 }
 

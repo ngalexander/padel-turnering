@@ -65,3 +65,28 @@ export function hentTurnering(lager = standardLager()) {
 export function slettTurnering(lager = standardLager()) {
   lager?.removeItem(TURNERING);
 }
+
+// ---------- Tilkoblet gjeng ----------
+const GJENG = 'padel.gjeng';
+
+export function lagreGjeng(gjeng, lager = standardLager()) {
+  try {
+    lager?.setItem(GJENG, JSON.stringify(gjeng));
+  } catch {
+    // Se lagreOppsett.
+  }
+}
+
+export function hentLagretGjeng(lager = standardLager()) {
+  try {
+    const g = JSON.parse(lager?.getItem(GJENG) ?? 'null');
+    const ok = g && typeof g.id === 'string' && typeof g.kode === 'string' && typeof g.navn === 'string';
+    return ok ? { id: g.id, kode: g.kode, navn: g.navn } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function glemGjeng(lager = standardLager()) {
+  lager?.removeItem(GJENG);
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { lagreOppsett, hentOppsett } from '../src/logic/lagring.js';
+import { lagreOppsett, hentOppsett, lagreGjeng, hentLagretGjeng, glemGjeng } from '../src/logic/lagring.js';
 import { nyttOppsett } from '../src/logic/oppsett.js';
 
 function falskLager() {
@@ -36,5 +36,19 @@ describe('lagring', () => {
       JSON.stringify({ spillere: ['Ola', 42, 'Ola'], baner: -1, poeng: 'x', format: 'tull' })
     );
     expect(hentOppsett(lager)).toEqual({ spillere: ['Ola'], baner: 1, poeng: 24, format: 'americano', lag: [] });
+  });
+
+  it('husker tilkoblet gjeng og kan glemme den', () => {
+    expect(hentLagretGjeng(lager)).toBe(null);
+    const g = { id: 'a', kode: 'b', navn: 'Torsdag' };
+    lagreGjeng(g, lager);
+    expect(hentLagretGjeng(lager)).toEqual(g);
+    glemGjeng(lager);
+    expect(hentLagretGjeng(lager)).toBe(null);
+  });
+
+  it('ignorerer ødelagt gjeng', () => {
+    lager.setItem('padel.gjeng', JSON.stringify({ id: 1 }));
+    expect(hentLagretGjeng(lager)).toBe(null);
   });
 });

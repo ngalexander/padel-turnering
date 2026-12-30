@@ -1,10 +1,15 @@
 import { el } from './ui/dom.js';
 import { oppsettSide } from './ui/oppsettSide.js';
 import { turneringSide, tabellSeksjon } from './ui/turneringSide.js';
-import { hentOppsett, lagreOppsett, hentTurnering, lagreTurnering, slettTurnering } from './logic/lagring.js';
+import { gjengKort, gjengSide, historikkBanner } from './ui/gjengSide.js';
+import {
+  hentOppsett, lagreOppsett, hentTurnering, lagreTurnering, slettTurnering,
+  lagreGjeng, hentLagretGjeng, glemGjeng,
+} from './logic/lagring.js';
 import { startTurnering, nesteRunde, kanStarte } from './logic/turnering.js';
 import { settResultat, manglerResultat } from './logic/poeng.js';
-import { lagLenker, lesLenke, utenDeling } from './logic/deling.js';
+import { lagLenker, lagGjengLenke, lesLenke, utenDeling } from './logic/deling.js';
+import { kjenteSpillere } from './logic/historikk.js';
 import { sky } from './config.js';
 
 const SE_INTERVALL = 3000;   // se-lenken sjekker etter nytt så ofte
@@ -18,6 +23,10 @@ let visIndeks = turnering ? turnering.runder.length - 1 : 0;
 
 // Delt visning (se-lenke): bare lesing.
 let seModus = null; // { id, turnering, oppdatert, feil }
+
+// Gjengen denne enheten er koblet til, og historikken dens.
+const gjeng = { gjeng: hentLagretGjeng(), historikk: null, laster: false, feil: '', arbeider: false };
+let visning = null; // null = vanlig, { type: 'gjeng' } eller { type: 'historikk', indeks }
 
 // Deling for den som styrer.
 const deling = { status: '', arbeider: false, venter: null, sistKjent: null };
@@ -45,6 +54,14 @@ function tegn({ fokus, melding } = {}) {
             el('h2', {}, seModus.feil ? 'Fant ikke turneringen' : 'Henter turneringen …'),
             seModus.feil && el('p', {}, seModus.feil),
             seModus.feil && el('a', { href: location.pathname, class: 'knapp' }, 'Lag din egen turnering')));
+  } else if (visning?.type === 'gjeng' && gjeng.gjeng) {
+    innhold = gjengSide(gjeng, { tilbake: () => vis(null), visTurnering: (i) => vis({ type: 'historikk', indeks: i }) });
+  } else if (visning?.type === 'historikk' && gjeng.historikk?.[visning.indeks]) {
+    const h = gjeng.historikk[visning.indeks];
+    innhold = el('div', {},
+      el('div', { class: 'innhold tilbake-rad' },
+        el('button', { class: 'tilbake', type: 'button', onclick: () => vis({ type: 'gjeng' }) }, `← Til ${gjeng.gjeng.navn}`)),
+      turneringSide(h.turnering, visIndeks, { velgRunde }, { kunLese: true, banner: historikkBanner(h.ferdig) }));
   } else if (turnering) {
     innhold = turneringSide(
       turnering, visIndeks,
@@ -52,7 +69,10 @@ function tegn({ fokus, melding } = {}) {
       { deling: delingsInfo() }
     );
   } else {
-    innhold = oppsettSide(oppsett, endre, start, melding);
+    innhold = oppsettSide(oppsett, endre, start, melding, {
+      gjengKort: sky.påslått ? gjengKort(gjengInfo(), { lagGjeng, visGjeng: () => vis({ type: 'gjeng' }), glemGjeng: koblFra }) : null,
+      kjente: gjeng.historikk ? kjenteSpillere(gjeng.historikk.map((h) => h.turnering)) : [],
+    });
   }
   app.replaceChildren(topp(), innhold);
   if (fokus) document.getElementById(fokus)?.focus();
@@ -65,6 +85,19 @@ function delingsInfo() {
     status: deling.status,
     lenker: turnering?.deling ? lagLenker(location.href, turnering.deling.id, turnering.deling.kode) : null,
   };
+}
+
+function gjengInfo() {
+  return { ...gjeng, lenke: gjeng.gjeng ? lagGjengLenke(location.href, gjeng.gjeng.id, gjeng.gjeng.kode) : '' };
+}
+
+function vis(ny) {
+  visning = ny;
+  if (ny?.type === 'historikk') visIndeks = gjeng.historikk[ny.indeks].turnering.runder.length - 1;
+  else if (turnering) visIndeks = Math.min(visIndeks, turnering.runder.length - 1);
+  tegn();
+  window.scrollTo({ top: 0 });
+  if (ny?.type === 'gjeng') lastHistorikk();
 }
 
 function visStatus(tekst) {
@@ -125,13 +158,81 @@ function velgRunde(i) {
   tegn();
 }
 
-function avslutt() {
-  const delt = turnering.deling ? ' Den delte lenken viser fortsatt slik turneringen ser ut nå.' : '';
-  if (!confirm(`Avslutte turneringen? Rundene slettes fra denne enheten, men spillerne og oppsettet beholdes.${delt}`)) return;
-  clearTimeout(deling.venter);
-  deling.venter = null;
+async function avslutt() {
+  if (gjeng.gjeng && sky.påslått) {
+    if (!confirm(`Avslutte turneringen og lagre den i historikken til ${gjeng.gjeng.navn}?`)) return;
+    clearTimeout(deling.venter);
+    deling.venter = null;
+    try {
+      await sky.lagreIHistorikk(turnering, gjeng.gjeng);
+    } catch (e) {
+      alert(`${e.message}\n\nTurneringen er ikke avsluttet. Sjekk nettet og prøv igjen.`);
+      return;
+    }
+  } else {
+    const delt = turnering.deling ? ' Den delte lenken viser fortsatt slik turneringen ser ut nå.' : '';
+    const tips = sky.påslått ? ' Tips: lag en gjeng på forsiden, så tas turneringene vare på.' : '';
+    if (!confirm(`Avslutte turneringen? Rundene slettes fra denne enheten, men spillerne og oppsettet beholdes.${delt}${tips}`)) return;
+    clearTimeout(deling.venter);
+    deling.venter = null;
+  }
   deling.status = '';
   settTurnering(null, 0);
+  if (gjeng.gjeng) lastHistorikk();
+}
+
+// ---------- Gjeng ----------
+
+async function lastHistorikk() {
+  if (!gjeng.gjeng || !sky.påslått) return;
+  gjeng.laster = true;
+  try {
+    gjeng.historikk = await sky.hentHistorikk(gjeng.gjeng);
+    gjeng.feil = '';
+  } catch (e) {
+    gjeng.feil = e.message;
+  }
+  gjeng.laster = false;
+  if (!turnering || visning) tegn();
+}
+
+async function lagGjeng(navn) {
+  gjeng.arbeider = true;
+  gjeng.feil = '';
+  tegn();
+  try {
+    gjeng.gjeng = await sky.opprettGjeng(navn);
+    lagreGjeng(gjeng.gjeng);
+    gjeng.historikk = [];
+  } catch (e) {
+    gjeng.feil = `${e.message} Sjekk nettet og prøv igjen.`;
+  }
+  gjeng.arbeider = false;
+  tegn();
+}
+
+function koblFra() {
+  if (!confirm(`Koble denne enheten fra ${gjeng.gjeng.navn}? Historikken blir liggende, og du kommer tilbake med gjeng-lenken.`)) return;
+  glemGjeng();
+  Object.assign(gjeng, { gjeng: null, historikk: null, feil: '' });
+  tegn();
+}
+
+async function åpneGjengLenke({ id, kode }) {
+  history.replaceState(null, '', location.pathname); // fjern koden fra adresselinjen
+  try {
+    const navn = await sky.hentGjeng({ id, kode });
+    if (!navn) { alert('Fant ikke gjengen. Lenken kan være feil.'); return; }
+    if (gjeng.gjeng && gjeng.gjeng.id !== id &&
+        !confirm(`Bytte fra ${gjeng.gjeng.navn} til ${navn}?`)) return;
+    gjeng.gjeng = { id, kode, navn };
+    lagreGjeng(gjeng.gjeng);
+    gjeng.historikk = null;
+    tegn();
+    lastHistorikk();
+  } catch (e) {
+    alert(`Kunne ikke åpne gjengen: ${e.message}`);
+  }
 }
 
 // ---------- Deling (den som styrer) ----------
@@ -243,6 +344,8 @@ if (lenke && !sky.påslått) {
 } else {
   tegn();
   if (lenke?.modus === 'styr') åpneStyrelenke(lenke);
+  if (lenke?.modus === 'gjeng') åpneGjengLenke(lenke);
+  else lastHistorikk();
   if (sky.påslått) setInterval(hentFraAndre, STYR_INTERVALL);
 }
 

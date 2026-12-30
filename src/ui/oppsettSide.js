@@ -78,7 +78,8 @@ function lagSeksjon(oppsett, endre) {
 }
 
 // Tegner oppsettsiden. `endre(nyttOppsett, { fokus })` kalles ved hver endring, `start()` når kampene skal lages.
-export function oppsettSide(oppsett, endre, start, melding = '') {
+// `ekstra`: { gjengKort: element eller null, kjente: navn fra gjengens historikk }
+export function oppsettSide(oppsett, endre, start, melding = '', ekstra = {}) {
   const n = oppsett.spillere.length;
   const feil = feilIOppsett(oppsett);
 
@@ -135,7 +136,11 @@ export function oppsettSide(oppsett, endre, start, melding = '') {
   });
   const eksempel = Math.ceil(oppsett.poeng * 0.6);
 
+  const med = new Set(oppsett.spillere.map((s) => s.toLowerCase()));
+  const forslag = (ekstra.kjente ?? []).filter((s) => !med.has(s.toLowerCase()));
+
   return el('main', { class: 'innhold' },
+    ekstra.gjengKort,
     el('section', { class: 'kort' },
       el('div', { class: 'kort-topp' },
         el('h2', {}, 'Spillere'),
@@ -146,6 +151,14 @@ export function oppsettSide(oppsett, endre, start, melding = '') {
         el('button', { class: 'knapp', type: 'button', onclick: leggTil }, 'Legg til')
       ),
       melding && el('p', { class: 'melding', role: 'status' }, melding),
+      forslag.length > 0 && el('div', { class: 'forslag' },
+        el('span', { class: 'liten' }, 'Fra gjengen:'),
+        forslag.map((navn) =>
+          el('button', {
+            type: 'button', class: 'brikke liten-brikke',
+            'aria-label': `Legg til ${navn}`,
+            onclick: () => endre(leggTilSpillere(oppsett, navn).oppsett),
+          }, `+ ${navn}`))),
       spillerListe
     ),
 

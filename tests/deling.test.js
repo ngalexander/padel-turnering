@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { lagStyrekode, sha256Hex, lagLenker, lesLenke, utenDeling, nyId } from '../src/logic/deling.js';
+import { lagStyrekode, sha256Hex, lagLenker, lesLenke, utenDeling, nyId, lagGjengLenke } from '../src/logic/deling.js';
 import { lagSky } from '../src/sky.js';
 
 const ID = '3f2b8c1e-9a4d-4e7b-b0c2-1d5e6f7a8b9c';
@@ -34,6 +34,13 @@ describe('lenker', () => {
     expect(lesLenke(`#styr=${ID}.${'ab'.repeat(16)}`)).toEqual({ modus: 'styr', id: ID, kode: 'ab'.repeat(16) });
   });
 
+  it('gjeng-lenke kan lages og leses', () => {
+    const l = lagGjengLenke('https://padel.no/#se=x', ID, 'cd'.repeat(16));
+    expect(l).toBe(`https://padel.no/#gjeng=${ID}.${'cd'.repeat(16)}`);
+    expect(lesLenke(l.slice(l.indexOf('#')))).toEqual({ modus: 'gjeng', id: ID, kode: 'cd'.repeat(16) });
+    expect(lesLenke(`#gjeng=${ID}.kort`)).toBe(null);
+  });
+
   it('avviser ugyldige lenker', () => {
     expect(lesLenke('')).toBe(null);
     expect(lesLenke('#se=tull')).toBe(null);
@@ -66,6 +73,7 @@ function falskKlient(svar = {}) {
             return kjede;
           },
           maybeSingle() { logg.push(spørring); return Promise.resolve(svar.select ?? { data: null, error: null }); },
+          order(kol, valg) { spørring.order = [kol, valg]; logg.push(spørring); return Promise.resolve(svar.liste ?? { data: [], error: null }); },
         };
         return kjede;
       },
@@ -125,6 +133,45 @@ describe('sky', () => {
     await sky.hent(ID);
     await sky.hent(ID);
     expect(antall).toBe(1);
+  });
+
+  const GJENG = { id: '11111111-2222-4333-8444-555555555555', kode: 'g'.repeat(32) };
+
+  it('opprettGjeng lagrer navn og bare hash av koden', async () => {
+    const { lagKlient, logg } = falskKlient();
+    const sky = lagSky({ url: 'u', nøkkel: 'n', lagKlient });
+    const g = await sky.opprettGjeng('Torsdagsgjengen');
+    expect(g.navn).toBe('Torsdagsgjengen');
+    expect(logg[0].tabell).toBe('gjenger');
+    expect(logg[0].insert).toEqual({ id: g.id, navn: 'Torsdagsgjengen', styre_hash: await sha256Hex(g.kode) });
+  });
+
+  it('hentHistorikk sender gjeng-koden og gir ferdige turneringer', async () => {
+    const { lagKlient, logg } = falskKlient({ liste: { data: [
+      { id: 'a', data: t, ferdig: '2026-12-01T20:00:00Z' },
+      { id: 'b', data: t, ferdig: null },
+    ], error: null } });
+    const sky = lagSky({ url: 'u', nøkkel: 'n', lagKlient });
+    const h = await sky.hentHistorikk(GJENG);
+    expect(h).toEqual([{ id: 'a', turnering: t, ferdig: '2026-12-01T20:00:00Z' }]);
+    expect(logg[0].headers).toEqual({ 'x-gjeng-kode': GJENG.kode });
+    expect(logg[0].eq).toEqual(['gjeng_id', GJENG.id]);
+  });
+
+  it('lagreIHistorikk: delt turnering oppdateres med gjeng og ferdig-tid', async () => {
+    const { lagKlient, logg } = falskKlient();
+    const sky = lagSky({ url: 'u', nøkkel: 'n', lagKlient });
+    const nå = new Date('2026-12-30T21:00:00Z');
+    await sky.lagreIHistorikk({ ...t, deling: { id: ID, kode: 'k'.repeat(32) } }, GJENG, nå);
+    expect(logg[0].update).toEqual({ data: t, gjeng_id: GJENG.id, ferdig: nå.toISOString() });
+    expect(logg[0].headers).toEqual({ 'x-turnering': ID, 'x-styrekode': 'k'.repeat(32), 'x-gjeng-kode': GJENG.kode });
+  });
+
+  it('lagreIHistorikk: ikke-delt turnering opprettes rett i historikken', async () => {
+    const { lagKlient, logg } = falskKlient();
+    const sky = lagSky({ url: 'u', nøkkel: 'n', lagKlient });
+    const deling = await sky.lagreIHistorikk(t, GJENG, new Date('2026-12-30T21:00:00Z'));
+    expect(logg[0].insert).toMatchObject({ id: deling.id, data: t, gjeng_id: GJENG.id, ferdig: '2026-12-30T21:00:00.000Z' });
   });
 
   it('er av når url eller nøkkel mangler', () => {

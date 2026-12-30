@@ -2,6 +2,7 @@ import { el } from './dom.js';
 import { FORMATER, erFasteLag } from '../logic/oppsett.js';
 import { tabell } from '../logic/poeng.js';
 import { lagTabell } from '../logic/fasteLag.js';
+import { lenkeRad } from './lenker.js';
 
 const vinnerKlasse = (egne, andre) =>
   egne == null || andre == null ? '' : egne > andre ? 'vant' : egne < andre ? 'tapte' : 'likt';
@@ -98,34 +99,6 @@ export function tabellSeksjon(turnering) {
   );
 }
 
-function kopierKnapp(tekst, lenke) {
-  return el('button', {
-    class: 'knapp liten-knapp', type: 'button',
-    onclick: async (e) => {
-      const knapp = e.currentTarget;
-      try {
-        await navigator.clipboard.writeText(lenke);
-        knapp.textContent = 'Kopiert!';
-      } catch {
-        knapp.textContent = 'Merk og kopier selv';
-      }
-      setTimeout(() => { knapp.textContent = tekst; }, 2000);
-    },
-  }, tekst);
-}
-
-function lenkeRad(lenke, merkelapp) {
-  return el('div', { class: 'lenke-rad' },
-    el('input', { type: 'text', readonly: true, value: lenke, 'aria-label': merkelapp, onfocus: (e) => e.target.select() }),
-    kopierKnapp('Kopier', lenke),
-    typeof navigator.share === 'function' &&
-      el('button', {
-        class: 'knapp liten-knapp', type: 'button',
-        onclick: () => navigator.share({ title: 'Padel med gjengen', url: lenke }).catch(() => {}),
-      }, 'Del')
-  );
-}
-
 // `deling`: { påslått, lenker: { se, styr } | null, status, arbeider }
 function delingSeksjon(turnering, deling, handlinger) {
   if (!deling.påslått) {
@@ -155,7 +128,7 @@ function delingSeksjon(turnering, deling, handlinger) {
 }
 
 // `handlinger`: { velgRunde(i), nesteRunde(), avslutt(), settPoeng(ri, ki, lag, verdi) → kamp, hentKamp(ri, ki) → kamp, del() }
-// `valg`: { kunLese, deling, sistOppdatert }
+// `valg`: { kunLese, deling, sistOppdatert, banner }
 export function turneringSide(turnering, visIndeks, handlinger, valg = {}) {
   const { kunLese = false } = valg;
   const { oppsett, runder } = turnering;
@@ -169,8 +142,10 @@ export function turneringSide(turnering, visIndeks, handlinger, valg = {}) {
 
   return el('main', { class: 'innhold' },
     kunLese && el('p', { class: 'se-banner', role: 'status' },
-      el('strong', {}, 'Du følger turneringen. '),
-      valg.sistOppdatert ? `Oppdateres av seg selv · sist endret ${valg.sistOppdatert}` : 'Oppdateres av seg selv.'),
+      valg.banner ?? [
+        el('strong', {}, 'Du følger turneringen. '),
+        valg.sistOppdatert ? `Oppdateres av seg selv · sist endret ${valg.sistOppdatert}` : 'Oppdateres av seg selv.',
+      ]),
     el('p', { class: 'info-linje' },
       `${format} · ${erFasteLag(oppsett.format) ? `${oppsett.lag.length} lag` : `${oppsett.spillere.length} spillere`} · ${oppsett.baner} ${oppsett.baner === 1 ? 'bane' : 'baner'} · ${oppsett.poeng} poeng per kamp`),
 
