@@ -22,7 +22,7 @@ describe('lagring', () => {
   it('henter det som ble lagret', () => {
     const o = { spillere: ['Ola', 'Kari'], baner: 2, poeng: 32, format: 'mexicano', lag: [['Ola', 'Kari']] };
     lagreOppsett(o, lager);
-    expect(hentOppsett(lager)).toEqual(o);
+    expect(hentOppsett(lager)).toEqual({ ...nyttOppsett(), ...o });
   });
 
   it('tåler ødelagte data', () => {
@@ -35,7 +35,7 @@ describe('lagring', () => {
       'padel.oppsett',
       JSON.stringify({ spillere: ['Ola', 42, 'Ola'], baner: -1, poeng: 'x', format: 'tull' })
     );
-    expect(hentOppsett(lager)).toEqual({ spillere: ['Ola'], baner: 1, poeng: 24, format: 'americano', lag: [] });
+    expect(hentOppsett(lager)).toEqual({ ...nyttOppsett(), spillere: ['Ola'] });
   });
 
   it('husker tilkoblet gjeng og kan glemme den', () => {

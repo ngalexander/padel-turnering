@@ -4,6 +4,7 @@ import { erGyldigTurnering } from './logic/lagring.js';
 
 const TABELL = 'turneringer';
 const GJENGER = 'gjenger';
+const ALLEREDE_FERDIG = /avsluttet og kan ikke endres/;
 
 export function lagSky({ url, nøkkel, lagKlient }) {
   const påslått = Boolean(url && nøkkel && lagKlient);
@@ -36,15 +37,22 @@ export function lagSky({ url, nøkkel, lagKlient }) {
       return { id, kode };
     },
 
-    async lastOpp(turnering) {
+    // `forventet`: tidspunktet for versjonen endringen bygger på. Har noen andre lagret i mellomtiden,
+    // lagres ingenting, og svaret er null. Ellers er svaret det nye tidspunktet.
+    async lastOpp(turnering, forventet) {
       const { id, kode } = turnering.deling;
-      const { data, error } = await klient({ 'x-turnering': id, 'x-styrekode': kode })
+      let spørring = klient({ 'x-turnering': id, 'x-styrekode': kode })
         .from(TABELL)
         .update({ data: utenDeling(turnering) })
-        .eq('id', id)
-        .select('id');
+        .eq('id', id);
+      if (forventet) spørring = spørring.eq('oppdatert', forventet);
+      const { data, error } = await spørring.select('id, oppdatert');
       if (error) throw new Error(`Kunne ikke lagre: ${error.message}`);
-      if (!data || data.length === 0) throw new Error('Ble ikke lagret: styrekoden er feil, eller turneringen finnes ikke.');
+      if (!data || data.length === 0) {
+        if (forventet) return null;
+        throw new Error('Ble ikke lagret: styrekoden er feil, eller turneringen finnes ikke.');
+      }
+      return data[0].oppdatert;
     },
 
     // ---------- Gjeng ----------
@@ -72,20 +80,23 @@ export function lagSky({ url, nøkkel, lagKlient }) {
 
     // Ferdige turneringer i gjengen, eldste først: [{ id, turnering, ferdig }]
     async hentHistorikk({ id, kode }) {
-      const { data, error } = await klient({ 'x-gjeng-kode': kode })
+      const hent = (kolonner) => klient({ 'x-gjeng-kode': kode })
         .from(TABELL)
-        .select('id, data, ferdig')
+        .select(kolonner)
         .eq('gjeng_id', id)
         .order('ferdig', { ascending: true });
+      let { data, error } = await hent('id, data, ferdig, slettet');
+      // 42703 = kolonnen finnes ikke: migrering 004 er ikke kjørt ennå.
+      if (error?.code === '42703') ({ data, error } = await hent('id, data, ferdig'));
       if (error) throw new Error(`Kunne ikke hente historikken: ${error.message}`);
       // Hopp over rader med ødelagte data, så én feil ikke stopper hele historikken.
       return (data ?? [])
-        .filter((r) => r.ferdig && !Number.isNaN(Date.parse(r.ferdig)) && erGyldigTurnering(r.data))
+        .filter((r) => r.ferdig && !r.slettet && !Number.isNaN(Date.parse(r.ferdig)) && erGyldigTurnering(r.data))
         .map((r) => ({ id: r.id, turnering: r.data, ferdig: r.ferdig }));
     },
 
     // Lagrer en ferdig turnering i gjengens historikk. Gir tilbake delingsinfoen.
-    async lagreIHistorikk(turnering, gjeng, nå = new Date()) {
+    async lagreIHistorikk(turnering, gjeng, nå = new Date(), nyRad = null) {
       const ferdig = nå.toISOString();
       const data = utenDeling(turnering);
       if (turnering.deling) {
@@ -95,17 +106,41 @@ export function lagSky({ url, nøkkel, lagKlient }) {
           .update({ data, gjeng_id: gjeng.id, ferdig })
           .eq('id', id)
           .select('id');
+        if (error && ALLEREDE_FERDIG.test(error.message)) return turnering.deling; // lagret i et tidligere forsøk
         if (error) throw new Error(`Kunne ikke lagre i historikken: ${error.message}`);
         if (!rader || rader.length === 0) throw new Error('Kunne ikke lagre i historikken: koden er feil.');
         return turnering.deling;
       }
-      const id = nyId();
-      const kode = lagStyrekode();
+      // Samme id ved hvert forsøk, så en turnering aldri lagres to ganger selv om svaret forsvant på veien.
+      const { id, kode } = nyRad ?? { id: nyId(), kode: lagStyrekode() };
       const { error } = await klient({ 'x-gjeng-kode': gjeng.kode })
         .from(TABELL)
         .insert({ id, data, styre_hash: await sha256Hex(kode), gjeng_id: gjeng.id, ferdig });
-      if (error) throw new Error(`Kunne ikke lagre i historikken: ${error.message}`);
+      if (error && error.code !== '23505') throw new Error(`Kunne ikke lagre i historikken: ${error.message}`);
       return { id, kode };
+    },
+
+    // Retter, sletter eller gjenoppretter en ferdig turnering. `endring`: { data } eller { slettet: true/false }.
+    async endreFerdig(id, gjeng, endring) {
+      const felt = 'slettet' in endring ? { slettet: endring.slettet ? new Date().toISOString() : null } : { data: utenDeling(endring.data) };
+      const { data, error } = await klient({ 'x-gjeng-kode': gjeng.kode }).from(TABELL).update(felt).eq('id', id).select('id');
+      if (!error && data?.length) return;
+      // Uten migrering 004 mangler kolonnen, eller databasen låser raden.
+      if (!error || ['42703', 'PGRST204', '42501'].includes(error.code) || ALLEREDE_FERDIG.test(error.message)) {
+        throw new Error('Databasen tillater ikke å endre ferdige turneringer ennå. Kjør migrering 004 i Supabase.');
+      }
+      throw new Error(`Kunne ikke lagre endringen: ${error.message}`);
+    },
+
+    // Ligapoeng og sesonger. null når databasen ikke har feltet ennå.
+    async hentInnstillinger({ id, kode }) {
+      const { data, error } = await klient({ 'x-gjeng-kode': kode }).from(GJENGER).select('innstillinger').eq('id', id).maybeSingle();
+      return error || !data ? null : data.innstillinger;
+    },
+
+    async lagreInnstillinger({ id, kode }, innstillinger) {
+      const { data, error } = await klient({ 'x-gjeng-kode': kode }).from(GJENGER).update({ innstillinger }).eq('id', id).select('id');
+      if (error || !data?.length) throw new Error('Innstillingene ble bare lagret på denne enheten. Kjør migrering 004 i Supabase for å dele dem med gjengen.');
     },
 
     // Gir { turnering, oppdatert } eller null. Med kode brukes samme klient som ved lagring.

@@ -2,6 +2,7 @@
 // Et lag er [spillerA, spillerB]. Kampene har samme form som ellers, så poeng og lagring virker likt.
 import { velgSitterOver } from './americano.js';
 import { tabell, ranger } from './poeng.js';
+import { oppløsteRunder } from './erstatt.js';
 
 const STRAFF_MØTE = 10;
 const FORSØK = 30;
@@ -178,14 +179,23 @@ export function lagLagMexicanoRunde(lag, baner, tidligereRunder, rangering, tilf
   return tilRunde(lag, rekkefølge, b, sitter);
 }
 
-// Tabell med én rad per lag.
+// Tabell med én rad per lag. Byttes en spiller ut, beholder laget poengene sine.
 export function lagTabell(turnering) {
-  const perSpiller = new Map(tabell(turnering).map((r) => [r.navn, r]));
+  const perSpiller = new Map(tabell({ ...turnering, runder: oppløsteRunder(turnering) }).map((r) => [r.navn, r]));
   const rader = (turnering.oppsett.lag ?? [])
     .filter((par) => perSpiller.has(par[0]))
     .map((par) => {
       const { plass, ...r } = perSpiller.get(par[0]);
       return { ...r, navn: lagNavn(par), spillere: [...par] };
     });
-  return ranger(rader);
+  return ranger(rader, turnering.oppsett.rangering ?? 'poeng');
+}
+
+// Balanserte lag: den sterkeste med den svakeste, nest sterkest med nest svakest, og så videre.
+// `styrke`: Map fra navn til poengandel. Nye spillere regnes som middels.
+export function balanserteLag(spillere, styrke, tilfeldig = Math.random) {
+  const s = stokk(spillere, tilfeldig).sort((a, b) => (styrke.get(b) ?? 0.5) - (styrke.get(a) ?? 0.5));
+  const lag = [];
+  while (s.length > 1) lag.push([s.shift(), s.pop()]);
+  return lag;
 }

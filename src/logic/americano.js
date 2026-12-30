@@ -59,12 +59,14 @@ export function velgSitterOver(spillere, antall, tidligereRunder, tilfeldig = Ma
 }
 
 // Plassering: liste med spillere der hver firer [a, b, c, d] er a+b mot c+d.
-function kostnad(plassering, { makkere, motstandere }) {
+// Gjentakelser koster kvadratisk, så de spres på flere spillere i stedet for å samle seg.
+function kostnad(plassering, { makkere, motstandere, vekt }) {
+  const m = (a, b) => (makkere.get(parNøkkel(a, b)) ?? 0) ** 2;
   let sum = 0;
   for (let i = 0; i < plassering.length; i += 4) {
     const [a, b, c, d] = plassering.slice(i, i + 4);
-    sum += STRAFF_MAKKER * ((makkere.get(parNøkkel(a, b)) ?? 0) + (makkere.get(parNøkkel(c, d)) ?? 0));
-    for (const x of [a, b]) for (const y of [c, d]) sum += STRAFF_MOTSTANDER * (motstandere.get(parNøkkel(x, y)) ?? 0);
+    sum += STRAFF_MAKKER * (m(a, b) + m(c, d));
+    if (vekt) for (const x of [a, b]) for (const y of [c, d]) sum += vekt * (motstandere.get(parNøkkel(x, y)) ?? 0) ** 2;
   }
   return sum;
 }
@@ -88,16 +90,17 @@ function forbedre(plassering, historikk) {
   return best;
 }
 
-export function lagAmericanoRunde(spillere, baner, tidligereRunder = [], tilfeldig = Math.random) {
+// `valg.motstander: false` gir helt tilfeldige motstandere (formatet Tilfeldig makker).
+export function lagAmericanoRunde(spillere, baner, tidligereRunder = [], tilfeldig = Math.random, valg = {}) {
   const brukteBaner = Math.min(baner, Math.floor(spillere.length / 4));
   const sitterOver = velgSitterOver(spillere, spillere.length - brukteBaner * 4, tidligereRunder, tilfeldig);
   const sitter = new Set(sitterOver);
   const spiller = spillere.filter((s) => !sitter.has(s));
-  const historikk = tellHistorikk(tidligereRunder);
+  const historikk = { ...tellHistorikk(tidligereRunder), vekt: valg.motstander === false ? 0 : STRAFF_MOTSTANDER };
 
   let beste = null;
   let besteKostnad = Infinity;
-  for (let forsøk = 0; forsøk < FORSØK && besteKostnad > 0; forsøk++) {
+  for (let forsøk = 0; forsøk < (valg.forsøk ?? FORSØK) && besteKostnad > 0; forsøk++) {
     const plassering = stokk(spiller, tilfeldig);
     const k = forbedre(plassering, historikk);
     if (k < besteKostnad) { besteKostnad = k; beste = plassering; }

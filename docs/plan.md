@@ -36,3 +36,15 @@ Navn fra brukere settes alltid inn som tekst (textContent / escaping), aldri rå
 | 7 | Deling via Supabase (styrelenke/se-lenke, sanntid) | Se-lenke på mobil oppdateres når PC fører poeng |
 | 8 | Historikk + samlet tabell | To turneringer vises og summeres |
 | 9 | Publisering GitHub → Netlify | Ekte adresse på mobil, spill en runde |
+
+## Versjon 2 (30.12.2026)
+Alle data fra versjon 1 virker uendret: nye felt i turneringen er valgfrie.
+
+- **Sider:** Hjem, Spill, Tabell, Statistikk, Historikk (`#/hjem` osv.). Delte lenker: `#se=`, `#styr=`, `#gjeng=`, med `&vis=tabell` eller `&vis=tv`.
+- **Formater:** ti stykker, beskrevet i `src/logic/oppsett.js` (`FORMATER`). Golden Match velges før start, som avgjørelse eller bonus.
+- **Rotasjon:** `rotasjon.js` har perfekte oppsett for 4, 5, 8, 9, 12, 13, 16, 17, 20, 21 og 24 spillere. Ellers søkes det etter det jevneste.
+- **Klokke:** lagres som starttidspunkt, ikke nedtelling, så den stemmer etter at mobilen har vært låst.
+- **Samtidig føring:** treveis fletting (`flett.js`) og lås på `oppdatert`.
+- **Uten nett:** `src/sw.js` lagrer siden. Ferdige turneringer står i kø lokalt til de er sendt.
+- **Statistikk** regnes alltid ut fra kampene, så rettelser slår inn overalt.
+- **Migrering 004** kreves for å rette, gi navn til og slette ferdige turneringer i en gjeng, og for felles liga og sesonger. Sletting er myk (`slettet`), så den kan angres.

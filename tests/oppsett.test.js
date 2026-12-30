@@ -14,7 +14,7 @@ import {
 
 describe('nyttOppsett', () => {
   it('har fornuftige standardverdier', () => {
-    expect(nyttOppsett()).toEqual({ spillere: [], baner: 1, poeng: 24, format: 'americano', lag: [] });
+    expect(nyttOppsett()).toMatchObject({ spillere: [], baner: 1, poeng: 24, format: 'americano', lag: [], poengtype: 'sum', runder: null });
   });
 });
 
@@ -87,8 +87,8 @@ describe('poeng og format', () => {
     expect(settPoeng(nyttOppsett(), 'tull').poeng).toBe(24);
   });
 
-  it('har fire formater', () => {
-    expect(FORMATER.map((f) => f.id)).toEqual([
+  it('har de fire opprinnelige formatene først', () => {
+    expect(FORMATER.map((f) => f.id).slice(0, 4)).toEqual([
       'americano',
       'mexicano',
       'lag-americano',

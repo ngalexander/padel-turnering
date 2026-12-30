@@ -21,7 +21,7 @@ export async function sha256Hex(tekst) {
 // Alt etter # blir aldri sendt til noen server, så koden havner ikke i logger.
 export function lagLenker(adresse, id, kode) {
   const base = adresse.split('#')[0].split('?')[0];
-  return { se: `${base}#se=${id}`, styr: `${base}#styr=${id}.${kode}` };
+  return { se: `${base}#se=${id}`, styr: `${base}#styr=${id}.${kode}`, tabell: `${base}#se=${id}&vis=tabell`, tv: `${base}#se=${id}&vis=tv` };
 }
 
 export function lagGjengLenke(adresse, id, kode) {
@@ -31,8 +31,8 @@ export function lagGjengLenke(adresse, id, kode) {
 
 export function lesLenke(hash) {
   const h = String(hash ?? '').replace(/^#/, '');
-  const se = h.match(/^se=(.+)$/);
-  if (se && UUID.test(se[1])) return { modus: 'se', id: se[1] };
+  const se = h.match(/^se=([^&]+)(?:&vis=(tabell|tv))?$/);
+  if (se && UUID.test(se[1])) return { modus: 'se', id: se[1], ...(se[2] && { vis: se[2] }) };
   const styr = h.match(/^styr=([^.]+)\.(.+)$/);
   if (styr && UUID.test(styr[1]) && KODE.test(styr[2])) return { modus: 'styr', id: styr[1], kode: styr[2] };
   const gjeng = h.match(/^gjeng=([^.]+)\.(.+)$/);
