@@ -1,6 +1,7 @@
 import { el } from './dom.js';
 import { lenkeRad } from './lenker.js';
 import { samletTabell, oppsummer } from '../logic/historikk.js';
+import { formaterVarighet, tidSiden } from '../logic/tid.js';
 
 const dato = (iso) =>
   new Date(iso).toLocaleDateString('nb-NO', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
@@ -86,10 +87,12 @@ export function gjengSide(g, h) {
         : el('ul', { class: 'historikk' },
             nyesteFørst.map((t) => {
               const o = oppsummer(t.turnering);
+              const ms = tidSiden(t.turnering.startet, new Date(t.ferdig));
+              const varighet = ms != null && ms > 0 ? ` · ${formaterVarighet(ms)}` : '';
               return el('li', {},
                 el('button', { type: 'button', class: 'historikk-rad', onclick: () => h.visTurnering(t.indeks) },
                   el('span', { class: 'historikk-dato' }, dato(t.ferdig)),
-                  el('span', { class: 'historikk-info' }, `${o.format} · ${o.spillere} spillere · ${o.runder} ${o.runder === 1 ? 'runde' : 'runder'}`),
+                  el('span', { class: 'historikk-info' }, `${o.format} · ${o.spillere} spillere · ${o.runder} ${o.runder === 1 ? 'runde' : 'runder'}${varighet}`),
                   o.vinnere.length > 0 && el('span', { class: 'historikk-vinner' }, `Vinner: ${o.vinnere.join(', ')}`)));
             }))));
 }

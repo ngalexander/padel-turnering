@@ -12,7 +12,7 @@ export function kanStarte(oppsett) {
   return feilIOppsett(oppsett).length === 0 && KLARE_FORMATER.includes(oppsett.format);
 }
 
-function lagRunde(oppsett, tidligere, tilfeldig) {
+function lagRunde(oppsett, tidligere, tilfeldig, nå) {
   const { spillere, baner, lag } = oppsett;
   const rangering = () => tabell({ oppsett, runder: tidligere }).map((r) => r.navn);
   const lagRunde = {
@@ -26,15 +26,16 @@ function lagRunde(oppsett, tidligere, tilfeldig) {
     nr: tidligere.length + 1,
     kamper: kamper.map((k) => ({ ...k, poeng1: null, poeng2: null })),
     sitterOver,
+    startet: nå.toISOString(),
   };
 }
 
-export function startTurnering(oppsett, tilfeldig = Math.random) {
+export function startTurnering(oppsett, tilfeldig = Math.random, nå = new Date()) {
   const kopi = structuredClone({ ...oppsett, lag: synkLag(oppsett.spillere, oppsett.lag) });
-  return { oppsett: kopi, runder: [lagRunde(kopi, [], tilfeldig)] };
+  return { oppsett: kopi, startet: nå.toISOString(), runder: [lagRunde(kopi, [], tilfeldig, nå)] };
 }
 
-export function nesteRunde(turnering, tilfeldig = Math.random) {
-  const runde = lagRunde(turnering.oppsett, turnering.runder, tilfeldig);
+export function nesteRunde(turnering, tilfeldig = Math.random, nå = new Date()) {
+  const runde = lagRunde(turnering.oppsett, turnering.runder, tilfeldig, nå);
   return { ...turnering, runder: [...turnering.runder, runde] };
 }

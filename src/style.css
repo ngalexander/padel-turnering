@@ -397,3 +397,40 @@ a.knapp { display: inline-block; text-decoration: none; margin-top: 0.4rem; }
 .historikk-dato::first-letter { text-transform: uppercase; }
 .historikk-info { font-size: 0.85rem; color: var(--dempet); }
 .historikk-vinner { font-size: 0.9rem; overflow-wrap: break-word; }
+
+/* ---------- Spilletid og avslutt ---------- */
+.klokke {
+  display: flex;
+  gap: 0.6rem;
+  background: var(--bane);
+  color: var(--linje);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.9rem;
+}
+.klokke-del { display: grid; gap: 0.05rem; }
+.runde-klokke { margin-left: auto; text-align: right; padding-left: 0.9rem; border-left: 2px dashed rgba(244, 241, 234, 0.25); }
+.klokke-merke {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(244, 241, 234, 0.7);
+}
+.klokke-tall {
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ball);
+}
+.runde-klokke .klokke-tall { font-size: 1.25rem; color: var(--linje); }
+
+.avslutt-seksjon { margin-top: 0.6rem; }
+.knapp.avslutt-knapp {
+  background: #b3261e;
+  color: #fff;
+  border: 3px solid #b3261e;
+  font-size: 1.1rem;
+  padding: 1rem;
+}
+.knapp.avslutt-knapp:active { background: #8c1d17; border-color: #8c1d17; }

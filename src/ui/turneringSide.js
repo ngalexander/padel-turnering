@@ -3,6 +3,7 @@ import { FORMATER, erFasteLag } from '../logic/oppsett.js';
 import { tabell } from '../logic/poeng.js';
 import { lagTabell } from '../logic/fasteLag.js';
 import { lenkeRad } from './lenker.js';
+import { formaterKlokke, formaterVarighet, tidSiden } from '../logic/tid.js';
 
 const vinnerKlasse = (egne, andre) =>
   egne == null || andre == null ? '' : egne > andre ? 'vant' : egne < andre ? 'tapte' : 'likt';
@@ -127,8 +128,28 @@ function delingSeksjon(turnering, deling, handlinger) {
       lenkeRad(deling.lenker.styr, 'Styrelenke')));
 }
 
+// Spilletid. Elementer med data-startet telles opp hvert sekund av main.js.
+function klokke(turnering, runde, erSiste, ferdig) {
+  if (!turnering.startet) return null;
+  if (ferdig) {
+    const ms = tidSiden(turnering.startet, new Date(ferdig));
+    return ms == null ? null : el('section', { class: 'klokke' },
+      el('div', { class: 'klokke-del' },
+        el('span', { class: 'klokke-merke' }, 'Spilletid'),
+        el('span', { class: 'klokke-tall' }, formaterVarighet(ms))));
+  }
+  const teller = (iso) => el('span', { class: 'klokke-tall', 'data-startet': iso }, formaterKlokke(tidSiden(iso) ?? 0));
+  return el('section', { class: 'klokke', 'aria-label': 'Spilletid' },
+    el('div', { class: 'klokke-del' },
+      el('span', { class: 'klokke-merke' }, 'Spilletid'),
+      teller(turnering.startet)),
+    erSiste && runde.startet && el('div', { class: 'klokke-del runde-klokke' },
+      el('span', { class: 'klokke-merke' }, `Runde ${runde.nr}`),
+      teller(runde.startet)));
+}
+
 // `handlinger`: { velgRunde(i), nesteRunde(), avslutt(), settPoeng(ri, ki, lag, verdi) → kamp, hentKamp(ri, ki) → kamp, del() }
-// `valg`: { kunLese, deling, sistOppdatert, banner }
+// `valg`: { kunLese, deling, sistOppdatert, banner, ferdig, avsluttTekst }
 export function turneringSide(turnering, visIndeks, handlinger, valg = {}) {
   const { kunLese = false } = valg;
   const { oppsett, runder } = turnering;
@@ -146,6 +167,8 @@ export function turneringSide(turnering, visIndeks, handlinger, valg = {}) {
         el('strong', {}, 'Du følger turneringen. '),
         valg.sistOppdatert ? `Oppdateres av seg selv · sist endret ${valg.sistOppdatert}` : 'Oppdateres av seg selv.',
       ]),
+    klokke(turnering, runde, erSiste, valg.ferdig),
+
     el('p', { class: 'info-linje' },
       `${format} · ${erFasteLag(oppsett.format) ? `${oppsett.lag.length} lag` : `${oppsett.spillere.length} spillere`} · ${oppsett.baner} ${oppsett.baner === 1 ? 'bane' : 'baner'} · ${oppsett.poeng} poeng per kamp`),
 
@@ -194,8 +217,9 @@ export function turneringSide(turnering, visIndeks, handlinger, valg = {}) {
 
     !kunLese && valg.deling && delingSeksjon(turnering, valg.deling, handlinger),
 
-    !kunLese && el('section', { class: 'start' },
-      el('button', { class: 'knapp-lenke', type: 'button', onclick: handlinger.avslutt }, 'Avslutt turnering')
+    !kunLese && el('section', { class: 'start avslutt-seksjon' },
+      el('button', { class: 'knapp stor avslutt-knapp', type: 'button', onclick: handlinger.avslutt }, 'Avslutt turnering'),
+      valg.avsluttTekst && el('p', { class: 'liten midt' }, valg.avsluttTekst)
     )
   );
 }

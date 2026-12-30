@@ -10,6 +10,7 @@ import { startTurnering, nesteRunde, kanStarte } from './logic/turnering.js';
 import { settResultat, manglerResultat } from './logic/poeng.js';
 import { lagLenker, lagGjengLenke, lesLenke, utenDeling } from './logic/deling.js';
 import { kjenteSpillere } from './logic/historikk.js';
+import { formaterKlokke, tidSiden } from './logic/tid.js';
 import { sky } from './config.js';
 
 const SE_INTERVALL = 3000;   // se-lenken sjekker etter nytt så ofte
@@ -61,12 +62,17 @@ function tegn({ fokus, melding } = {}) {
     innhold = el('div', {},
       el('div', { class: 'innhold tilbake-rad' },
         el('button', { class: 'tilbake', type: 'button', onclick: () => vis({ type: 'gjeng' }) }, `← Til ${gjeng.gjeng.navn}`)),
-      turneringSide(h.turnering, visIndeks, { velgRunde }, { kunLese: true, banner: historikkBanner(h.ferdig) }));
+      turneringSide(h.turnering, visIndeks, { velgRunde }, { kunLese: true, banner: historikkBanner(h.ferdig), ferdig: h.ferdig }));
   } else if (turnering) {
     innhold = turneringSide(
       turnering, visIndeks,
       { velgRunde, nesteRunde: lagNesteRunde, avslutt, settPoeng, hentKamp, del },
-      { deling: delingsInfo() }
+      {
+        deling: delingsInfo(),
+        avsluttTekst: gjeng.gjeng && sky.påslått
+          ? `Turneringen lagres i historikken til ${gjeng.gjeng.navn}.`
+          : 'Rundene slettes fra denne enheten. Lag en gjeng på forsiden for å ta vare på dem.',
+      }
     );
   } else {
     innhold = oppsettSide(oppsett, endre, start, melding, {
@@ -351,6 +357,14 @@ if (lenke && !sky.påslått) {
   else lastHistorikk();
   if (sky.påslått) setInterval(hentFraAndre, STYR_INTERVALL);
 }
+
+// Spilletid: tell opp alle klokker på siden hvert sekund, uten å tegne siden på nytt.
+setInterval(() => {
+  for (const node of document.querySelectorAll('[data-startet]')) {
+    const ms = tidSiden(node.dataset.startet);
+    if (ms != null) node.textContent = formaterKlokke(ms);
+  }
+}, 1000);
 
 // Limer man inn en ny lenke i samme fane, start på nytt med den.
 window.addEventListener('hashchange', () => { if (lesLenke(location.hash)) location.reload(); });
