@@ -1,8 +1,9 @@
 import { el } from './ui/dom.js';
 import { oppsettSide } from './ui/oppsettSide.js';
-import { turneringSide } from './ui/turneringSide.js';
+import { turneringSide, tabellSeksjon } from './ui/turneringSide.js';
 import { hentOppsett, lagreOppsett, hentTurnering, lagreTurnering, slettTurnering } from './logic/lagring.js';
 import { startTurnering, nesteRunde, kanStarte } from './logic/turnering.js';
+import { settResultat, manglerResultat } from './logic/poeng.js';
 
 const app = document.querySelector('#app');
 let oppsett = hentOppsett();
@@ -11,7 +12,7 @@ let visIndeks = turnering ? turnering.runder.length - 1 : 0;
 
 function tegn({ fokus, melding } = {}) {
   const innhold = turnering
-    ? turneringSide(turnering, visIndeks, { velgRunde, nesteRunde: lagNesteRunde, avslutt })
+    ? turneringSide(turnering, visIndeks, { velgRunde, nesteRunde: lagNesteRunde, avslutt, settPoeng, hentKamp })
     : oppsettSide(oppsett, endre, start, melding);
 
   app.replaceChildren(
@@ -45,8 +46,23 @@ function start() {
 }
 
 function lagNesteRunde() {
+  const mangler = manglerResultat(turnering.runder.at(-1));
+  if (mangler > 0) {
+    const tekst = mangler === 1 ? '1 kamp mangler resultat.' : `${mangler} kamper mangler resultat.`;
+    if (!confirm(`${tekst} Lage neste runde likevel?`)) return;
+  }
   const ny = nesteRunde(turnering);
   settTurnering(ny, ny.runder.length - 1);
+}
+
+const hentKamp = (ri, ki) => turnering.runder[ri].kamper[ki];
+
+// Kalles mens man skriver. Tegner bare tabellen på nytt, så feltet beholder fokus.
+function settPoeng(ri, ki, lag, verdi) {
+  turnering = settResultat(turnering, ri, ki, lag, verdi);
+  lagreTurnering(turnering);
+  document.getElementById('tabell')?.replaceWith(tabellSeksjon(turnering));
+  return hentKamp(ri, ki);
 }
 
 function velgRunde(i) {
