@@ -7,7 +7,18 @@ const vinnerKlasse = (egne, andre) =>
   egne == null || andre == null ? '' : egne > andre ? 'vant' : egne < andre ? 'tapte' : 'likt';
 
 // Ett poengfelt. Når det endres, får det andre feltet resten av poengene med en gang.
-function kampKort(kamp, rundeIndeks, kampIndeks, total, handlinger) {
+function kampKort(kamp, rundeIndeks, kampIndeks, total, handlinger, kunLese) {
+  if (kunLese) {
+    const rad = (spillere, egne, andre) =>
+      el('div', { class: `lag-rad ${vinnerKlasse(egne, andre)}` },
+        el('div', { class: 'lag' }, el('span', {}, spillere[0]), el('span', {}, spillere[1])),
+        el('span', { class: 'poeng-vis' }, egne ?? '–'));
+    return el('article', { class: 'kamp' },
+      el('div', { class: 'bane-merke' }, `Bane ${kamp.bane}`),
+      rad(kamp.lag1, kamp.poeng1, kamp.poeng2),
+      el('div', { class: 'mot' }, 'mot'),
+      rad(kamp.lag2, kamp.poeng2, kamp.poeng1));
+  }
   const felt = {};
   const rader = {};
 
@@ -87,14 +98,79 @@ export function tabellSeksjon(turnering) {
   );
 }
 
-// `handlinger`: { velgRunde(i), nesteRunde(), avslutt(), settPoeng(ri, ki, lag, verdi) → kamp, hentKamp(ri, ki) → kamp }
-export function turneringSide(turnering, visIndeks, handlinger) {
+function kopierKnapp(tekst, lenke) {
+  return el('button', {
+    class: 'knapp liten-knapp', type: 'button',
+    onclick: async (e) => {
+      const knapp = e.currentTarget;
+      try {
+        await navigator.clipboard.writeText(lenke);
+        knapp.textContent = 'Kopiert!';
+      } catch {
+        knapp.textContent = 'Merk og kopier selv';
+      }
+      setTimeout(() => { knapp.textContent = tekst; }, 2000);
+    },
+  }, tekst);
+}
+
+function lenkeRad(lenke, merkelapp) {
+  return el('div', { class: 'lenke-rad' },
+    el('input', { type: 'text', readonly: true, value: lenke, 'aria-label': merkelapp, onfocus: (e) => e.target.select() }),
+    kopierKnapp('Kopier', lenke),
+    typeof navigator.share === 'function' &&
+      el('button', {
+        class: 'knapp liten-knapp', type: 'button',
+        onclick: () => navigator.share({ title: 'Padel med gjengen', url: lenke }).catch(() => {}),
+      }, 'Del')
+  );
+}
+
+// `deling`: { påslått, lenker: { se, styr } | null, status, arbeider }
+function delingSeksjon(turnering, deling, handlinger) {
+  if (!deling.påslått) {
+    return el('section', { class: 'kort' },
+      el('h2', {}, 'Del med gjengen'),
+      el('p', { class: 'liten' }, 'Deling er ikke satt opp ennå. Turneringen ligger bare på denne enheten.'));
+  }
+  if (!turnering.deling) {
+    return el('section', { class: 'kort' },
+      el('h2', {}, 'Del med gjengen'),
+      el('p', { class: 'liten' },
+        'Nå ligger turneringen bare på denne enheten. Deler du den, får gjengen en lenke der de ser kampene og tabellen oppdatert.'),
+      el('button', { class: 'knapp', type: 'button', disabled: deling.arbeider, onclick: handlinger.del },
+        deling.arbeider ? 'Deler …' : 'Del med gjengen'),
+      deling.status && el('p', { class: 'melding', id: 'sky-status' }, deling.status));
+  }
+  return el('section', { class: 'kort' },
+    el('div', { class: 'kort-topp' },
+      el('h2', {}, 'Delt med gjengen'),
+      el('span', { class: 'teller', id: 'sky-status', role: 'status' }, deling.status ?? '')),
+    el('p', { class: 'liten' }, 'Se-lenke: alle kan følge med, men ikke endre noe.'),
+    lenkeRad(deling.lenker.se, 'Se-lenke'),
+    el('details', { class: 'styrelenke' },
+      el('summary', {}, 'Styrelenke (for de som skal føre poeng)'),
+      el('p', { class: 'liten' }, 'Alle med denne lenken kan endre turneringen. Del den bare med dem som skal føre poeng.'),
+      lenkeRad(deling.lenker.styr, 'Styrelenke')));
+}
+
+// `handlinger`: { velgRunde(i), nesteRunde(), avslutt(), settPoeng(ri, ki, lag, verdi) → kamp, hentKamp(ri, ki) → kamp, del() }
+// `valg`: { kunLese, deling, sistOppdatert }
+export function turneringSide(turnering, visIndeks, handlinger, valg = {}) {
+  const { kunLese = false } = valg;
   const { oppsett, runder } = turnering;
   const runde = runder[visIndeks];
   const erSiste = visIndeks === runder.length - 1;
   const format = FORMATER.find((f) => f.id === oppsett.format)?.navn ?? oppsett.format;
+  const etterTabell = oppsett.format === 'mexicano' || oppsett.format === 'lag-mexicano';
+  const tabellRegel = oppsett.format === 'lag-mexicano'
+    ? 'Neste runde settes opp etter tabellen: lag 1 mot lag 2 på bane 1, og så videre.'
+    : 'Neste runde settes opp etter tabellen: 1 og 4 mot 2 og 3 på bane 1, og så videre.';
 
   return el('main', { class: 'innhold' },
+    kunLese && el('p', { class: 'se-banner', role: 'status' },
+      el('strong', {}, 'Du følger turneringen. '),
+      valg.sistOppdatert ? `Oppdateres av seg selv · sist endret ${valg.sistOppdatert}` : 'Oppdateres av seg selv.'),
     el('p', { class: 'info-linje' },
       `${format} · ${erFasteLag(oppsett.format) ? `${oppsett.lag.length} lag` : `${oppsett.spillere.length} spillere`} · ${oppsett.baner} ${oppsett.baner === 1 ? 'bane' : 'baner'} · ${oppsett.poeng} poeng per kamp`),
 
@@ -114,20 +190,23 @@ export function turneringSide(turnering, visIndeks, handlinger) {
         el('h2', {}, `Runde ${runde.nr}`),
         !erSiste && el('span', { class: 'teller' }, 'Tidligere runde')
       ),
-      !erSiste && oppsett.format === 'mexicano' &&
+      !kunLese && !erSiste && etterTabell &&
         el('p', { class: 'liten' }, 'Endrer du resultater her, oppdateres tabellen, men rundene etter blir som de er.'),
-      el('p', { class: 'liten' }, `Skriv poengene til ett av lagene, så regnes det andre ut (til sammen ${oppsett.poeng}).`),
+      !kunLese && el('p', { class: 'liten' }, `Skriv poengene til ett av lagene, så regnes det andre ut (til sammen ${oppsett.poeng}).`),
       el('div', { class: 'kamper' },
-        runde.kamper.map((k, ki) => kampKort(k, visIndeks, ki, oppsett.poeng, handlinger))),
+        runde.kamper.map((k, ki) => kampKort(k, visIndeks, ki, oppsett.poeng, handlinger, kunLese))),
       runde.sitterOver.length > 0 &&
         el('p', { class: 'sitter' },
           el('strong', {}, 'Sitter over: '),
           runde.sitterOver.join(', '))
     ),
 
-    el('section', { class: 'start' },
-      erSiste && oppsett.format === 'mexicano' &&
-        el('p', { class: 'liten midt' }, 'Neste runde settes opp etter tabellen: 1 og 4 mot 2 og 3 på bane 1, og så videre.'),
+    kunLese
+      ? (!erSiste && el('section', { class: 'start' },
+          el('button', { class: 'knapp stor', type: 'button', onclick: () => handlinger.velgRunde(runder.length - 1) },
+            `Gå til runde ${runder.length}`)))
+      : el('section', { class: 'start' },
+      erSiste && etterTabell && el('p', { class: 'liten midt' }, tabellRegel),
       erSiste
         ? el('button', { class: 'knapp stor', type: 'button', onclick: handlinger.nesteRunde }, 'Neste runde')
         : el('button', {
@@ -138,7 +217,9 @@ export function turneringSide(turnering, visIndeks, handlinger) {
 
     tabellSeksjon(turnering),
 
-    el('section', { class: 'start' },
+    !kunLese && valg.deling && delingSeksjon(turnering, valg.deling, handlinger),
+
+    !kunLese && el('section', { class: 'start' },
       el('button', { class: 'knapp-lenke', type: 'button', onclick: handlinger.avslutt }, 'Avslutt turnering')
     )
   );

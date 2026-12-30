@@ -335,3 +335,30 @@ button { font: inherit; cursor: pointer; }
 }
 .lagspiller.valgt { border-color: var(--bane); background: var(--ball); font-weight: 600; }
 .kort > .knapp { margin-top: 0.5rem; }
+
+/* ---------- Steg 7: deling ---------- */
+.lenke-rad { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
+.lenke-rad input { flex: 1; font-size: 0.85rem; color: var(--dempet); }
+.liten-knapp { padding: 0.5rem 0.75rem; font-size: 0.9rem; white-space: nowrap; }
+.styrelenke { margin-top: 0.9rem; border-top: 1px solid var(--flate); padding-top: 0.6rem; }
+.styrelenke summary { cursor: pointer; font-weight: 600; font-size: 0.92rem; }
+.poeng-vis {
+  min-width: 3.2rem;
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 0.35rem 0.4rem;
+  border-radius: 8px;
+  background: rgba(244, 241, 234, 0.12);
+}
+.lag-rad.vant .poeng-vis { background: var(--ball); color: var(--tekst); }
+.se-banner {
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: var(--radius);
+  background: #eef2f6;
+  border-left: 5px solid var(--ball);
+  font-size: 0.9rem;
+}
+a.knapp { display: inline-block; text-decoration: none; margin-top: 0.4rem; }

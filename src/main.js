@@ -4,26 +4,76 @@ import { turneringSide, tabellSeksjon } from './ui/turneringSide.js';
 import { hentOppsett, lagreOppsett, hentTurnering, lagreTurnering, slettTurnering } from './logic/lagring.js';
 import { startTurnering, nesteRunde, kanStarte } from './logic/turnering.js';
 import { settResultat, manglerResultat } from './logic/poeng.js';
+import { lagLenker, lesLenke, utenDeling } from './logic/deling.js';
+import { sky } from './config.js';
+
+const SE_INTERVALL = 3000;   // se-lenken sjekker etter nytt så ofte
+const STYR_INTERVALL = 5000; // andre som styrer, henter endringer så ofte
+const LAGRE_ETTER = 600;     // vent litt etter siste tastetrykk før opplasting
 
 const app = document.querySelector('#app');
 let oppsett = hentOppsett();
 let turnering = hentTurnering();
 let visIndeks = turnering ? turnering.runder.length - 1 : 0;
 
-function tegn({ fokus, melding } = {}) {
-  const innhold = turnering
-    ? turneringSide(turnering, visIndeks, { velgRunde, nesteRunde: lagNesteRunde, avslutt, settPoeng, hentKamp })
-    : oppsettSide(oppsett, endre, start, melding);
+// Delt visning (se-lenke): bare lesing.
+let seModus = null; // { id, turnering, oppdatert, feil }
 
-  app.replaceChildren(
-    el('header', { class: 'topp' },
-      el('span', { class: 'ball', 'aria-hidden': 'true' }),
-      el('h1', {}, 'Padel med gjengen')
-    ),
-    innhold
-  );
+// Deling for den som styrer.
+const deling = { status: '', arbeider: false, venter: null, sistKjent: null };
+
+// ---------- Tegning ----------
+
+const tid = (iso) => new Date(iso).toLocaleTimeString('nb-NO', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+function topp() {
+  return el('header', { class: 'topp' },
+    el('span', { class: 'ball', 'aria-hidden': 'true' }),
+    el('h1', {}, 'Padel med gjengen'));
+}
+
+function tegn({ fokus, melding } = {}) {
+  let innhold;
+  if (seModus) {
+    innhold = seModus.turnering
+      ? turneringSide(seModus.turnering, visIndeks, { velgRunde }, {
+          kunLese: true,
+          sistOppdatert: seModus.oppdatert ? tid(seModus.oppdatert) : null,
+        })
+      : el('main', { class: 'innhold' },
+          el('section', { class: 'kort' },
+            el('h2', {}, seModus.feil ? 'Fant ikke turneringen' : 'Henter turneringen …'),
+            seModus.feil && el('p', {}, seModus.feil),
+            seModus.feil && el('a', { href: location.pathname, class: 'knapp' }, 'Lag din egen turnering')));
+  } else if (turnering) {
+    innhold = turneringSide(
+      turnering, visIndeks,
+      { velgRunde, nesteRunde: lagNesteRunde, avslutt, settPoeng, hentKamp, del },
+      { deling: delingsInfo() }
+    );
+  } else {
+    innhold = oppsettSide(oppsett, endre, start, melding);
+  }
+  app.replaceChildren(topp(), innhold);
   if (fokus) document.getElementById(fokus)?.focus();
 }
+
+function delingsInfo() {
+  return {
+    påslått: sky.påslått,
+    arbeider: deling.arbeider,
+    status: deling.status,
+    lenker: turnering?.deling ? lagLenker(location.href, turnering.deling.id, turnering.deling.kode) : null,
+  };
+}
+
+function visStatus(tekst) {
+  deling.status = tekst;
+  const node = document.getElementById('sky-status');
+  if (node) node.textContent = tekst;
+}
+
+// ---------- Oppsett og turnering ----------
 
 function endre(nytt, valg = {}) {
   oppsett = nytt;
@@ -36,12 +86,14 @@ function settTurnering(ny, indeks) {
   visIndeks = indeks;
   if (turnering) lagreTurnering(turnering);
   else slettTurnering();
+  planleggOpplasting();
   tegn();
   window.scrollTo({ top: 0 });
 }
 
 function start() {
   if (!kanStarte(oppsett)) return;
+  deling.status = '';
   settTurnering(startTurnering(oppsett), 0);
 }
 
@@ -49,8 +101,9 @@ function lagNesteRunde() {
   const mangler = manglerResultat(turnering.runder.at(-1));
   if (mangler > 0) {
     const tekst = mangler === 1 ? '1 kamp mangler resultat.' : `${mangler} kamper mangler resultat.`;
-    const mex = turnering.oppsett.format === 'mexicano' ? ' Neste runde settes opp etter tabellen, så det bør føres først.' : '';
-    if (!confirm(`${tekst}${mex} Lage neste runde likevel?`)) return;
+    const etterTabell = ['mexicano', 'lag-mexicano'].includes(turnering.oppsett.format)
+      ? ' Neste runde settes opp etter tabellen, så det bør føres først.' : '';
+    if (!confirm(`${tekst}${etterTabell} Lage neste runde likevel?`)) return;
   }
   const ny = nesteRunde(turnering);
   settTurnering(ny, ny.runder.length - 1);
@@ -63,6 +116,7 @@ function settPoeng(ri, ki, lag, verdi) {
   turnering = settResultat(turnering, ri, ki, lag, verdi);
   lagreTurnering(turnering);
   document.getElementById('tabell')?.replaceWith(tabellSeksjon(turnering));
+  planleggOpplasting();
   return hentKamp(ri, ki);
 }
 
@@ -72,8 +126,125 @@ function velgRunde(i) {
 }
 
 function avslutt() {
-  if (!confirm('Avslutte turneringen? Rundene slettes, men spillerne og oppsettet beholdes.')) return;
+  const delt = turnering.deling ? ' Den delte lenken viser fortsatt slik turneringen ser ut nå.' : '';
+  if (!confirm(`Avslutte turneringen? Rundene slettes fra denne enheten, men spillerne og oppsettet beholdes.${delt}`)) return;
+  clearTimeout(deling.venter);
+  deling.venter = null;
+  deling.status = '';
   settTurnering(null, 0);
 }
 
-tegn();
+// ---------- Deling (den som styrer) ----------
+
+async function del() {
+  deling.arbeider = true;
+  deling.status = '';
+  tegn();
+  try {
+    const info = await sky.opprett(turnering);
+    turnering = { ...turnering, deling: info };
+    lagreTurnering(turnering);
+    deling.status = 'Lagret ✓';
+  } catch (e) {
+    deling.status = `${e.message} Sjekk nettet og prøv igjen.`;
+  }
+  deling.arbeider = false;
+  tegn();
+}
+
+function planleggOpplasting() {
+  if (!turnering?.deling || !sky.påslått) return;
+  clearTimeout(deling.venter);
+  visStatus('Lagrer …');
+  deling.venter = setTimeout(lastOpp, LAGRE_ETTER);
+}
+
+async function lastOpp() {
+  if (!turnering?.deling) { deling.venter = null; return; }
+  try {
+    await sky.lastOpp(turnering);
+    deling.venter = null;
+    visStatus('Lagret ✓');
+  } catch {
+    visStatus('Ikke lagret – prøver igjen');
+    deling.venter = setTimeout(lastOpp, 4000);
+  }
+}
+
+// Henter endringer som noen andre med styrelenken har gjort.
+async function hentFraAndre() {
+  if (!turnering?.deling || deling.venter || document.hidden) return;
+  if (document.activeElement?.tagName === 'INPUT') return; // ikke forstyrr mens noen skriver
+  try {
+    const svar = await sky.hent(turnering.deling.id);
+    if (!svar || svar.oppdatert === deling.sistKjent || deling.venter || !turnering?.deling) return;
+    deling.sistKjent = svar.oppdatert;
+    if (JSON.stringify(svar.turnering) === JSON.stringify(utenDeling(turnering))) return;
+    const varPåSiste = visIndeks === turnering.runder.length - 1;
+    turnering = { ...svar.turnering, deling: turnering.deling };
+    lagreTurnering(turnering);
+    if (varPåSiste || visIndeks >= turnering.runder.length) visIndeks = turnering.runder.length - 1;
+    tegn();
+  } catch {
+    // Prøver igjen neste gang.
+  }
+}
+
+// ---------- Se-lenke ----------
+
+async function hentForSe() {
+  if (document.hidden && seModus.turnering) return;
+  try {
+    const svar = await sky.hent(seModus.id);
+    if (!svar) {
+      seModus.feil = 'Lenken er feil, eller turneringen er slettet.';
+    } else if (svar.oppdatert !== seModus.oppdatert) {
+      const forrige = seModus.turnering;
+      const varPåSiste = !forrige || visIndeks === forrige.runder.length - 1;
+      seModus = { ...seModus, turnering: svar.turnering, oppdatert: svar.oppdatert, feil: null };
+      if (varPåSiste || visIndeks >= svar.turnering.runder.length) visIndeks = svar.turnering.runder.length - 1;
+    } else return;
+  } catch {
+    if (seModus.turnering) return;
+    seModus.feil = 'Fikk ikke kontakt. Sjekk nettet, så prøver siden igjen.';
+  }
+  tegn();
+}
+
+// ---------- Oppstart ----------
+
+async function åpneStyrelenke({ id, kode }) {
+  history.replaceState(null, '', location.pathname); // fjern koden fra adresselinjen
+  if (turnering?.deling?.id === id) return;
+  if (turnering && !confirm('Åpne den delte turneringen? Turneringen som ligger på denne enheten nå, avsluttes.')) return;
+  try {
+    const svar = await sky.hent(id);
+    if (!svar) { alert('Fant ikke turneringen. Lenken kan være feil.'); return; }
+    deling.sistKjent = svar.oppdatert;
+    deling.status = 'Lagret ✓';
+    turnering = { ...svar.turnering, deling: { id, kode } };
+    lagreTurnering(turnering);
+    visIndeks = turnering.runder.length - 1;
+    tegn();
+  } catch (e) {
+    alert(`Kunne ikke åpne turneringen: ${e.message}`);
+  }
+}
+
+const lenke = lesLenke(location.hash);
+if (lenke && !sky.påslått) {
+  seModus = { id: null, turnering: null, oppdatert: null, feil: 'Deling er ikke satt opp på denne siden ennå.' };
+  tegn();
+} else if (lenke?.modus === 'se') {
+  seModus = { id: lenke.id, turnering: null, oppdatert: null, feil: null };
+  tegn();
+  hentForSe();
+  setInterval(hentForSe, SE_INTERVALL);
+} else {
+  tegn();
+  if (lenke?.modus === 'styr') åpneStyrelenke(lenke);
+  if (sky.påslått) setInterval(hentFraAndre, STYR_INTERVALL);
+}
+
+// Limer man inn en ny lenke i samme fane, start på nytt med den.
+window.addEventListener('hashchange', () => { if (lesLenke(location.hash)) location.reload(); });
