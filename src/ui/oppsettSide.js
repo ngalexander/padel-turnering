@@ -42,7 +42,7 @@ export function oppsettSide(oppsett, endre, melding = '') {
   const spillerListe = n
     ? el('ul', { class: 'spillere' },
         oppsett.spillere.map((navn, i) =>
-          el('li', {},
+          el('li', { class: navn.length > 14 ? 'lang' : null },
             el('span', { class: 'nr' }, i + 1),
             el('span', { class: 'navn' }, navn),
             el('button', {

@@ -43,9 +43,9 @@ describe('leggTilSpillere', () => {
     expect(start.spillere).toEqual([]);
   });
 
-  it('korter ned svært lange navn til 30 tegn', () => {
+  it('beholder lange navn i sin helhet', () => {
     const { oppsett } = leggTilSpillere(nyttOppsett(), 'x'.repeat(50));
-    expect(oppsett.spillere[0]).toHaveLength(30);
+    expect(oppsett.spillere[0]).toHaveLength(50);
   });
 });
 

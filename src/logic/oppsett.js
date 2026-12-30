@@ -8,7 +8,6 @@ export const FORMATER = [
   { id: 'lag-mexicano', navn: 'Lag-Mexicano', faste: true, info: 'Faste par, kampene settes opp etter tabellen.' },
 ];
 
-export const MAKS_NAVNLENGDE = 30;
 export const MIN_POENG = 1;
 export const MAKS_POENG = 99;
 
@@ -25,7 +24,7 @@ export function leggTilSpillere(oppsett, tekst) {
   const avvist = [];
   const navnListe = String(tekst)
     .split(/[,\n]/)
-    .map((n) => n.trim().slice(0, MAKS_NAVNLENGDE))
+    .map((n) => n.trim())
     .filter(Boolean);
 
   for (const navn of navnListe) {

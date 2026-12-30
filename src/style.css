@@ -121,7 +121,8 @@ button { font: inherit; cursor: pointer; }
   border-radius: 6px;
 }
 .spillere .nr { font-size: 0.75rem; color: var(--dempet); min-width: 1.2em; font-variant-numeric: tabular-nums; }
-.spillere .navn { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.spillere .navn { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.spillere li.lang { grid-column: 1 / -1; }
 .fjern {
   border: 0;
   background: transparent;
