@@ -393,6 +393,7 @@ a.knapp { display: inline-block; text-decoration: none; margin-top: 0.4rem; }
   padding: 0.6rem 0.75rem;
 }
 .historikk-rad:active { border-color: var(--bane); }
-.historikk-dato { font-weight: 700; text-transform: capitalize; }
+.historikk-dato { font-weight: 700; }
+.historikk-dato::first-letter { text-transform: uppercase; }
 .historikk-info { font-size: 0.85rem; color: var(--dempet); }
 .historikk-vinner { font-size: 0.9rem; overflow-wrap: break-word; }
