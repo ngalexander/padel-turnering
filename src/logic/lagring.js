@@ -1,5 +1,5 @@
 // Lagrer oppsettet i nettleseren (localStorage) så det overlever en oppdatering.
-import { nyttOppsett, leggTilSpillere, settBaner, settPoeng, settFormat, settLag } from './oppsett.js';
+import { nyttOppsett, leggTilSpillere, settBaner, settPoeng, settFormat, settLag, FORMATER, erFasteLag } from './oppsett.js';
 
 const NOKKEL = 'padel.oppsett';
 
@@ -58,8 +58,11 @@ export function erGyldigTurnering(t) {
   const o = t.oppsett;
   if (!Array.isArray(o.spillere) || !o.spillere.every(erTekst)) return false;
   if (!Number.isInteger(o.poeng) || o.poeng < 1 || !Number.isInteger(o.baner) || o.baner < 1) return false;
-  if (!erTekst(o.format)) return false;
+  if (!FORMATER.some((f) => f.id === o.format)) return false;
   if (o.lag != null && !(Array.isArray(o.lag) && o.lag.every(erLag))) return false;
+  if (erFasteLag(o.format) && !Array.isArray(o.lag)) return false;
+  const finnes = new Set(o.spillere);
+  if ((o.lag ?? []).some((par) => !par.every((s) => finnes.has(s)))) return false;
   if (!Array.isArray(t.runder) || t.runder.length === 0) return false;
   return t.runder.every((r) =>
     r && Array.isArray(r.sitterOver) && r.sitterOver.every(erTekst) &&

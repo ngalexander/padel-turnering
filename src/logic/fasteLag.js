@@ -181,9 +181,11 @@ export function lagLagMexicanoRunde(lag, baner, tidligereRunder, rangering, tilf
 // Tabell med én rad per lag.
 export function lagTabell(turnering) {
   const perSpiller = new Map(tabell(turnering).map((r) => [r.navn, r]));
-  const rader = (turnering.oppsett.lag ?? []).map((par) => {
-    const { plass, ...r } = perSpiller.get(par[0]);
-    return { ...r, navn: lagNavn(par), spillere: [...par] };
-  });
+  const rader = (turnering.oppsett.lag ?? [])
+    .filter((par) => perSpiller.has(par[0]))
+    .map((par) => {
+      const { plass, ...r } = perSpiller.get(par[0]);
+      return { ...r, navn: lagNavn(par), spillere: [...par] };
+    });
   return ranger(rader);
 }

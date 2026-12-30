@@ -164,6 +164,11 @@ describe('faste lag i en turnering', () => {
     expect([nøkkel(bane1.lag1), nøkkel(bane1.lag2)].sort()).toEqual(vinnere);
   });
 
+  it('lagTabell hopper over lag med spillere som ikke finnes', () => {
+    const t = { oppsett: { spillere: ['A', 'B'], baner: 1, poeng: 24, format: 'lag-americano', lag: [['A', 'B'], ['X', 'Y']] }, runder: [] };
+    expect(lagTabell(t).map((r) => r.navn)).toEqual(['A & B']);
+  });
+
   it('lagTabell viser ett rad per lag med lagets poeng', () => {
     let t = startTurnering(oppsett('lag-americano'), seedet(1));
     t = settResultat(t, 0, 0, 1, 15);

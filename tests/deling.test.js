@@ -156,6 +156,9 @@ describe('sky', () => {
       { id: 'tull1', data: { oppsett: 'x' }, ferdig: '2026-12-02T20:00:00Z' },
       { id: 'tull2', data: { ...gyldig, runder: [{ kamper: [{ lag1: ['A'], lag2: 3 }], sitterOver: [] }] }, ferdig: '2026-12-03T20:00:00Z' },
       { id: 'tull3', data: gyldig, ferdig: 'ikke en dato' },
+      { id: 'tull4', data: { ...gyldig, oppsett: { ...gyldig.oppsett, format: 'lag-americano', lag: [['A', 'Ukjent'], ['C', 'D']] } }, ferdig: '2026-12-04T20:00:00Z' },
+      { id: 'tull5', data: { ...gyldig, oppsett: { ...gyldig.oppsett, format: 'lag-mexicano', lag: undefined } }, ferdig: '2026-12-05T20:00:00Z' },
+      { id: 'tull6', data: { ...gyldig, oppsett: { ...gyldig.oppsett, format: 'ukjent' } }, ferdig: '2026-12-06T20:00:00Z' },
     ], error: null } });
     const sky = lagSky({ url: 'u', nøkkel: 'n', lagKlient });
     expect((await sky.hentHistorikk(GJENG)).map((h) => h.id)).toEqual(['ok']);
