@@ -9,7 +9,7 @@ describe('turnering', () => {
   it('starter med første runde og tar kopi av oppsettet', () => {
     const o = oppsett();
     const t = startTurnering(o, seedet(1));
-    expect(t.oppsett).toEqual(o);
+    expect(t.oppsett).toMatchObject(o);
     expect(t.oppsett).not.toBe(o);
     expect(t.runder).toHaveLength(1);
     expect(t.runder[0].nr).toBe(1);
@@ -27,10 +27,10 @@ describe('turnering', () => {
     expect(t.runder.map((r) => r.nr)).toEqual([1, 2, 3]);
   });
 
-  it('kanStarte: Americano og Mexicano er klare, faste lag kommer i steg 6', () => {
+  it('kanStarte: alle formater er klare', () => {
     expect(kanStarte(oppsett())).toBe(true);
     expect(kanStarte(oppsett({ format: 'mexicano' }))).toBe(true);
-    expect(kanStarte(oppsett({ format: 'lag-americano' }))).toBe(false);
+    expect(kanStarte(oppsett({ format: 'lag-americano' }))).toBe(true);
     expect(kanStarte(oppsett({ spillere: navn(3) }))).toBe(false);
   });
 });

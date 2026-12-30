@@ -10,19 +10,71 @@ import {
   sitterOverPerRunde,
   feilIOppsett,
   erFasteLag,
+  settLag,
   MIN_POENG,
   MAKS_POENG,
 } from '../logic/oppsett.js';
 import { kanStarte, KLARE_FORMATER } from '../logic/turnering.js';
+import { trekkLag, byttSpillere, synkLag } from '../logic/fasteLag.js';
 
 const HURTIGPOENG = [16, 21, 24, 32];
 
-const KOMMER = { mexicano: 'steg 5', 'lag-americano': 'steg 6', 'lag-mexicano': 'steg 6' };
-
 function startTekst(oppsett, feil) {
   if (feil.length) return 'Rett opp det over først.';
-  if (!KLARE_FORMATER.includes(oppsett.format)) return `Dette formatet kommer i ${KOMMER[oppsett.format]}. Velg Americano for å teste nå.`;
+  if (!KLARE_FORMATER.includes(oppsett.format)) return 'Dette formatet er ikke klart ennå.';
   return 'Klart!';
+}
+
+// Spilleren som er trykket på for å bytte lag (huskes mellom hver tegning).
+let valgtForBytte = null;
+
+function lagSeksjon(oppsett, endre) {
+  const lag = synkLag(oppsett.spillere, oppsett.lag);
+  const iLag = new Set(lag.flat());
+  const utenLag = oppsett.spillere.filter((s) => !iLag.has(s));
+  if (valgtForBytte && !iLag.has(valgtForBytte)) valgtForBytte = null;
+
+  const trykk = (navn) => {
+    if (valgtForBytte === null) valgtForBytte = navn;
+    else if (valgtForBytte === navn) valgtForBytte = null;
+    else {
+      const ny = byttSpillere(lag, valgtForBytte, navn);
+      valgtForBytte = ny === lag ? navn : null; // samme lag: velg den nye i stedet
+      return endre(settLag(oppsett, ny));
+    }
+    endre(oppsett);
+  };
+
+  return el('section', { class: 'kort' },
+    el('div', { class: 'kort-topp' },
+      el('h2', {}, 'Lag'),
+      el('span', { class: 'teller' }, `${lag.length} lag`)
+    ),
+    el('button', {
+      class: 'knapp', type: 'button',
+      disabled: oppsett.spillere.length < 2,
+      onclick: () => { valgtForBytte = null; endre(settLag(oppsett, trekkLag(oppsett.spillere))); },
+    }, 'Trekk tilfeldige lag'),
+    lag.length > 0 && el('p', { class: 'liten' },
+      valgtForBytte
+        ? `Trykk på spilleren som skal bytte plass med ${valgtForBytte}.`
+        : 'Trykk på to spillere på ulike lag for å bytte dem.'),
+    lag.length > 0 && el('ol', { class: 'lagliste' },
+      lag.map((par) =>
+        el('li', {},
+          par.map((navn) =>
+            el('button', {
+              type: 'button',
+              class: navn === valgtForBytte ? 'lagspiller valgt' : 'lagspiller',
+              'aria-pressed': String(navn === valgtForBytte),
+              onclick: () => trykk(navn),
+            }, navn)
+          )
+        )
+      )
+    ),
+    utenLag.length > 0 && el('p', { class: 'melding' }, `Uten lag: ${utenLag.join(', ')}`)
+  );
 }
 
 // Tegner oppsettsiden. `endre(nyttOppsett, { fokus })` kalles ved hver endring, `start()` når kampene skal lages.
@@ -148,9 +200,9 @@ export function oppsettSide(oppsett, endre, start, melding = '') {
           )
         )
       ),
-      erFasteLag(oppsett.format) &&
-        el('p', { class: 'liten' }, 'Du setter sammen parene når vi lager kampene.')
     ),
+
+    erFasteLag(oppsett.format) && lagSeksjon(oppsett, endre),
 
     el('section', { class: 'start' },
       feil.length > 0 && el('ul', { class: 'feil' }, feil.map((f) => el('li', {}, f))),

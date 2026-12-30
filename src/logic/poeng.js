@@ -60,7 +60,12 @@ export function tabell(turnering) {
     }
   }
 
-  const sortert = [...rader.values()].sort((a, b) => sammenlign(a, b) || a.navn.localeCompare(b.navn, 'nb'));
+  return ranger([...rader.values()]);
+}
+
+// Sorterer rader og gir plassnummer. Like rader deler plass.
+export function ranger(rader) {
+  const sortert = [...rader].sort((a, b) => sammenlign(a, b) || a.navn.localeCompare(b.navn, 'nb'));
   sortert.forEach((r, i) => {
     r.plass = i > 0 && sammenlign(sortert[i - 1], r) === 0 ? sortert[i - 1].plass : i + 1;
   });

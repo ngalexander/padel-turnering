@@ -1,6 +1,7 @@
 import { el } from './dom.js';
-import { FORMATER } from '../logic/oppsett.js';
+import { FORMATER, erFasteLag } from '../logic/oppsett.js';
 import { tabell } from '../logic/poeng.js';
+import { lagTabell } from '../logic/fasteLag.js';
 
 const vinnerKlasse = (egne, andre) =>
   egne == null || andre == null ? '' : egne > andre ? 'vant' : egne < andre ? 'tapte' : 'likt';
@@ -52,7 +53,8 @@ function kampKort(kamp, rundeIndeks, kampIndeks, total, handlinger) {
 }
 
 export function tabellSeksjon(turnering) {
-  const rader = tabell(turnering);
+  const faste = erFasteLag(turnering.oppsett.format);
+  const rader = faste ? lagTabell(turnering) : tabell(turnering);
   const noenSpilt = rader.some((r) => r.spilt > 0);
   return el('section', { class: 'kort', id: 'tabell' },
     el('h2', {}, 'Tabell'),
@@ -61,7 +63,7 @@ export function tabellSeksjon(turnering) {
       el('thead', {},
         el('tr', {},
           el('th', { scope: 'col', class: 'tall' }, '#'),
-          el('th', { scope: 'col' }, 'Spiller'),
+          el('th', { scope: 'col' }, faste ? 'Lag' : 'Spiller'),
           el('th', { scope: 'col', class: 'tall', title: 'Kamper spilt' }, 'K'),
           el('th', { scope: 'col', class: 'tall', title: 'Seier – uavgjort – tap' }, 'V-U-T'),
           el('th', { scope: 'col', class: 'tall', title: 'Poengforskjell' }, '+/−'),
@@ -81,7 +83,7 @@ export function tabellSeksjon(turnering) {
         )
       )
     ),
-    el('p', { class: 'liten' }, 'De som sitter over får ikke poeng. K = kamper spilt.')
+    el('p', { class: 'liten' }, `${faste ? 'Lag' : 'De'} som sitter over får ikke poeng. K = kamper spilt.`)
   );
 }
 
@@ -94,7 +96,7 @@ export function turneringSide(turnering, visIndeks, handlinger) {
 
   return el('main', { class: 'innhold' },
     el('p', { class: 'info-linje' },
-      `${format} · ${oppsett.spillere.length} spillere · ${oppsett.baner} ${oppsett.baner === 1 ? 'bane' : 'baner'} · ${oppsett.poeng} poeng per kamp`),
+      `${format} · ${erFasteLag(oppsett.format) ? `${oppsett.lag.length} lag` : `${oppsett.spillere.length} spillere`} · ${oppsett.baner} ${oppsett.baner === 1 ? 'bane' : 'baner'} · ${oppsett.poeng} poeng per kamp`),
 
     runder.length > 1 && el('nav', { class: 'runde-velger', 'aria-label': 'Velg runde' },
       runder.map((r, i) =>

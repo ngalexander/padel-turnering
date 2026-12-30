@@ -1,5 +1,6 @@
 // Turneringsoppsett: spillere, baner, poeng per kamp og format.
 // Alle funksjoner returnerer et nytt oppsett og endrer aldri det gamle.
+import { synkLag } from './fasteLag.js';
 
 export const FORMATER = [
   { id: 'americano', navn: 'Americano', faste: false, info: 'Ny makker hver runde.' },
@@ -12,7 +13,7 @@ export const MIN_POENG = 1;
 export const MAKS_POENG = 99;
 
 export function nyttOppsett() {
-  return { spillere: [], baner: 1, poeng: 24, format: 'americano' };
+  return { spillere: [], baner: 1, poeng: 24, format: 'americano', lag: [] };
 }
 
 export function erFasteLag(format) {
@@ -32,11 +33,17 @@ export function leggTilSpillere(oppsett, tekst) {
     if (finnes) avvist.push(navn);
     else spillere.push(navn);
   }
-  return { oppsett: { ...oppsett, spillere }, avvist };
+  return { oppsett: { ...oppsett, spillere, lag: synkLag(spillere, oppsett.lag) }, avvist };
 }
 
 export function fjernSpiller(oppsett, navn) {
-  return { ...oppsett, spillere: oppsett.spillere.filter((s) => s !== navn) };
+  const spillere = oppsett.spillere.filter((s) => s !== navn);
+  return { ...oppsett, spillere, lag: synkLag(spillere, oppsett.lag) };
+}
+
+// Faste lag. Ugyldige par rettes opp, og spillere uten lag pares i rekkefølge.
+export function settLag(oppsett, lag) {
+  return { ...oppsett, lag: synkLag(oppsett.spillere, lag) };
 }
 
 export function maksBaner(antallSpillere) {

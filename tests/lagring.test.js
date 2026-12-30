@@ -20,7 +20,7 @@ describe('lagring', () => {
   });
 
   it('henter det som ble lagret', () => {
-    const o = { spillere: ['Ola', 'Kari'], baner: 2, poeng: 32, format: 'mexicano' };
+    const o = { spillere: ['Ola', 'Kari'], baner: 2, poeng: 32, format: 'mexicano', lag: [['Ola', 'Kari']] };
     lagreOppsett(o, lager);
     expect(hentOppsett(lager)).toEqual(o);
   });
@@ -35,6 +35,6 @@ describe('lagring', () => {
       'padel.oppsett',
       JSON.stringify({ spillere: ['Ola', 42, 'Ola'], baner: -1, poeng: 'x', format: 'tull' })
     );
-    expect(hentOppsett(lager)).toEqual({ spillere: ['Ola'], baner: 1, poeng: 24, format: 'americano' });
+    expect(hentOppsett(lager)).toEqual({ spillere: ['Ola'], baner: 1, poeng: 24, format: 'americano', lag: [] });
   });
 });

@@ -14,7 +14,7 @@ import {
 
 describe('nyttOppsett', () => {
   it('har fornuftige standardverdier', () => {
-    expect(nyttOppsett()).toEqual({ spillere: [], baner: 1, poeng: 24, format: 'americano' });
+    expect(nyttOppsett()).toEqual({ spillere: [], baner: 1, poeng: 24, format: 'americano', lag: [] });
   });
 });
 

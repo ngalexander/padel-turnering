@@ -299,3 +299,39 @@ button { font: inherit; cursor: pointer; }
 .tabell .sterk { font-weight: 700; font-size: 1.05rem; }
 .tabell tr.leder td { background: #f6fbdc; }
 .tabell tr.leder .sterk { color: var(--bane); }
+
+/* ---------- Steg 6: faste lag ---------- */
+.lagliste {
+  margin: 0.6rem 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: lag;
+  display: grid;
+  gap: 0.4rem;
+}
+.lagliste li {
+  counter-increment: lag;
+  display: grid;
+  grid-template-columns: auto 1fr 1fr;
+  align-items: stretch;
+  gap: 0.35rem;
+}
+.lagliste li::before {
+  content: counter(lag);
+  align-self: center;
+  font-size: 0.75rem;
+  color: var(--dempet);
+  min-width: 1.2em;
+  font-variant-numeric: tabular-nums;
+}
+.lagspiller {
+  border: 2px solid transparent;
+  background: var(--flate);
+  border-radius: 6px;
+  padding: 0.5rem 0.6rem;
+  text-align: left;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+.lagspiller.valgt { border-color: var(--bane); background: var(--ball); font-weight: 600; }
+.kort > .knapp { margin-top: 0.5rem; }

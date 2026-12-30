@@ -1,5 +1,5 @@
 // Lagrer oppsettet i nettleseren (localStorage) så det overlever en oppdatering.
-import { nyttOppsett, leggTilSpillere, settBaner, settPoeng, settFormat } from './oppsett.js';
+import { nyttOppsett, leggTilSpillere, settBaner, settPoeng, settFormat, settLag } from './oppsett.js';
 
 const NOKKEL = 'padel.oppsett';
 
@@ -32,6 +32,7 @@ export function hentOppsett(lager = standardLager()) {
   o = settBaner(o, data.baner);
   o = settPoeng(o, data.poeng);
   o = settFormat(o, data.format);
+  o = settLag(o, data.lag);
   return o;
 }
 
